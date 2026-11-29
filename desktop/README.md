@@ -12,8 +12,8 @@ It needs an internet connection; it talks to the hosted Land Registry.
 
 ## Which server it connects to
 
-By default it connects to the production URL set in `main.js` (`DEFAULT_URL`, `https://land.geoestate.ng`). You can
-override it without rebuilding:
+By default it connects to the production URL set in `main.js` (`DEFAULT_URL`,
+`https://geoestate-land-production-96e4d016.up.railway.app`). You can override it without rebuilding:
 
 - set the `LANDREGISTRY_URL` environment variable, or
 - create `config.json` in the app's user-data folder (`%APPDATA%/Land Registry/config.json`):
