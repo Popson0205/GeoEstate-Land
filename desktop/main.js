@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 
 // Where the hosted app lives. Override order: LANDREGISTRY_URL env → <userData>/config.json {"url": "..."} → default.
-const DEFAULT_URL = "https://land.geoestate.ng";
+const DEFAULT_URL = "https://land.geoestate.com.ng";
 function appUrl() {
   if (process.env.LANDREGISTRY_URL) return process.env.LANDREGISTRY_URL.replace(/\/$/, "");
   try {
