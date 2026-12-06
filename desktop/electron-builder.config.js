@@ -78,6 +78,7 @@ module.exports = {
   appId: "com.geoestate.landregistry",
   productName: "Land Registry",
   copyright: "© 2026 GeoEstate",
+  protocols: [{ name: "Land Registry sign-in", schemes: ["landregistry"] }],
   files: ["main.js", "preload.js", "assets/**"],
   directories: { output: "release", buildResources: "assets" },
   fileAssociations: [
