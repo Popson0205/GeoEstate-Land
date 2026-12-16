@@ -33,11 +33,11 @@ export default function ParcelCharges({ id, me }: { id: string; me: Me }) {
       {open && (
         <form style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); void raise(); }}>
           <div className="form-grid">
-            <label>Kind<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+            <label className="ge-field">Kind<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
               <option value="survey_fee">Survey fee</option><option value="ground_rent">Ground rent (a year)</option><option value="penalty">Penalty</option><option value="other">Other</option></select></label>
-            {f.kind === "ground_rent" && <label>Year<input type="number" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>}
-            <label>Amount (₦)<input type="number" min="0.01" step="0.01" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
-            <label className="wide">What for<input value={f.description} maxLength={300} required={f.kind !== "ground_rent"} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
+            {f.kind === "ground_rent" && <label className="ge-field">Year<input type="number" value={f.year} onChange={(e) => setF({ ...f, year: e.target.value })} /></label>}
+            <label className="ge-field">Amount (₦)<input type="number" min="0.01" step="0.01" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
+            <label className="ge-field wide">What for<input value={f.description} maxLength={300} required={f.kind !== "ground_rent"} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
           </div>
           <div className="actions" style={{ marginTop: 12 }}><Button variant="primary" type="submit" busy={busy === "raise"}>Raise it</Button><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div>
         </form>

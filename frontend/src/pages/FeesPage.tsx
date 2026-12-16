@@ -34,7 +34,7 @@ export default function FeesPage({ me }: { me: Me }) {
       </div>
       {tab !== "arrears" && (
         <form className="actions" style={{ marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); }}>
-          <input type="search" aria-label="Search charges" placeholder="PIN, title, number, name or address" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 340 }} />
+          <span className="ge-field" style={{ width: 340, maxWidth: "100%" }}><input type="search" aria-label="Search charges" placeholder="PIN, title, number, name or address" value={q} onChange={(e) => setQ(e.target.value)} /></span>
           <Button small onClick={() => setTerm(q.trim())}>Search</Button>
         </form>
       )}
@@ -74,8 +74,8 @@ function RentRunCard({ onDone }: { onDone: () => void }) {
   return (
     <section className="ge-card">
       <h2>Yearly ground rent</h2>
-      <div className="actions">
-        <label>Year <input type="number" min={2000} max={2200} value={year} onChange={(e) => { setYear(Number(e.target.value)); setPre(null); }} style={{ width: 100 }} /></label>
+      <div className="actions" style={{ alignItems: "flex-end" }}>
+        <label className="ge-field">Year <input type="number" min={2000} max={2200} value={year} onChange={(e) => { setYear(Number(e.target.value)); setPre(null); }} style={{ width: 100 }} /></label>
         <Button small busy={busy === "look"} onClick={look}>Preview</Button>
         {pre && pre.count > 0 && <Button small variant="primary" busy={busy === "raise"} onClick={raise}>Raise {pre.count} charges</Button>}
       </div>
