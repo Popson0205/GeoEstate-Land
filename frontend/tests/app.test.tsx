@@ -336,4 +336,45 @@ describe("Land Registry", () => {
     await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path === "/enumeration/sources")?.body).toMatchObject({
       field_map: { plot_no: "plot_no", claimant_name: "occupant_name", notes: "remarks", dispute: "dispute", claimant_kind: "occupant_kind" } }));
   });
+  const CHARGE = { id: "c1", number: "DN/2026/000001", parcel_id: "p7", pin: "KLA-000007", parcel_address: "Plot 7", locality: "Kabusa", area_sqm: 600, title_id: "t1",
+    title_no: "TR/000001", instrument_id: null, party_id: "pa1", party_name: "Amaka Obi", kind: "ground_rent", kind_name: "Ground rent", description: "Ground rent 2026",
+    period_year: 2026, amount_ngn: 25000, due_on: "2026-01-01", status: "open", state: "overdue", paid_ngn: 0, balance_ngn: 25000, waived_ngn: 0, days_overdue: 340,
+    penalty_ngn: 2328.77, owing_ngn: 27328.77, closed_by_name: null, closed_note: "", raised_by_name: "Musa Bello", raised_at: "2026-11-05T10:00:00Z", payments: [] };
+  const TOTAL = { charges: 1, billed_ngn: 25000, collected_ngn: 0, waived_ngn: 0, outstanding_ngn: 25000, overdue_ngn: 25000, overdue_charges: 1, penalty_ngn: 2328.77 };
+
+  it("lists what is owing, and a registrar can preview the yearly ground rent", async () => {
+    routes["GET /fees/summary"] = ok({ year: null, total: TOTAL, by_kind: [] });
+    routes["GET /charges?state=unpaid"] = ok({ total: 1, items: [CHARGE] });
+    routes["POST /fees/ground-rent/run"] = (b) => [200, { year: 2026, due_on: "2026-01-01", dry_run: (b as { dry_run: boolean }).dry_run, count: 3, total_ngn: 90000, without_party: 0, sample: [] }];
+    open("/fees");
+    expect(await screen.findByRole("link", { name: "DN/2026/000001" })).toBeTruthy();
+    expect(screen.getAllByText("Overdue").length).toBe(2);              // the tab and this charge's badge
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/3 titles to charge/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Raise 3 charges" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/fees/ground-rent/run" && (c.body as { dry_run: boolean }).dry_run === false)).toBe(true));
+  });
+
+  it("records a payment against a charge, and a viewer cannot", async () => {
+    routes["GET /charges/c1"] = ok(CHARGE);
+    routes["POST /charges/c1/payments"] = () => [201, { payment_id: "pay1", receipt_no: "RCT/2026/000001", charge: CHARGE }];
+    open("/charges/c1");
+    await screen.findByRole("heading", { name: /DN\/2026\/000001/ });
+    type("Amount (₦)", "10000");
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    await waitFor(() => expect(calls.find((c) => c.path === "/charges/c1/payments")?.body).toMatchObject({ amount_ngn: 10000, method: "transfer" }));
+    cleanup();
+    routes["GET /me"] = ok({ ...ME, role: "viewer", org_role: "viewer" });
+    open("/charges/c1");
+    await screen.findByRole("heading", { name: /DN\/2026\/000001/ });
+    expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Write off/ })).toBeNull();
+  });
+
+  it("hides Fees when the plan does not include it", async () => {
+    routes["GET /me"] = ok({ ...ME, features: ["parcels", "titles"] });
+    open("/");
+    await screen.findByText("Active parcels");
+    expect(screen.queryByRole("link", { name: "Fees" })).toBeNull();
+  });
 });

@@ -63,6 +63,28 @@ Licence features (from the organization's Land Registry plan in Geohub): `parcel
 - Geohub is read as the signed-in person through GeoEstate ID (`/id/data` in Geohub), so only forms they could open in
   Geohub are offered.
 
+**Ground rent and fees (part 5)**
+
+- **Charges**: money owed on a parcel: a year's ground rent on its title, a fee for an instrument, a survey fee, a penalty or
+  anything else. Each has a number (`DN/2026/000123`), who is asked to pay (the title's first proprietor unless told
+  otherwise), a due date and a state: owing, part paid, overdue, paid, waived or cancelled.
+- **The yearly ground rent run**: a registrar previews and then raises a year's ground rent on every current title that carries
+  one, due on the day the registry sets. Safe to repeat: a title is never charged twice for a year.
+- **Payments and receipts**: officers record what was paid (cash, transfer, bank, POS, cheque, online, with the teller or Remita
+  RRR) and each gets a receipt number (`RCT/2026/000123`) and a printable receipt. A payment can never be more than what is
+  owed. Nothing is deleted: registrars void a payment, write off what is left, or cancel a charge raised in error, each with a
+  reason, and every step is in the activity log.
+- **Interest**: an optional simple-interest rate a year on overdue amounts, worked out whenever a charge is read (never stored).
+- **Fee schedule**: a fixed fee and a percentage of the consideration for each kind of instrument; "Charge the fee" on an
+  instrument raises it, or an officer enters an amount.
+- **Who is behind**: arrears by person or company, largest first; a parcel's own statement; printable demand notices.
+- **Dealings and arrears**: overdue ground rent on a title is a warning when a transfer or mortgage is lodged or registered, or
+  stops it if the registry turns that on.
+
+Licence feature: `fees`. Add it to the Land Registry plan in Geohub; a plan with a feature list that leaves it out has no Fees
+section. Officers raise charges and record payments; registrars also run the yearly ground rent, waive, cancel, void and set
+the rates (Settings).
+
 Plans: survey plan (DXF) import and choosing the workflow are part of Land Registry Advanced (`dxf_import`, `workflows`);
 on Standard the workflow is fixed (one registrar per instrument, no approval for new parcels).
 

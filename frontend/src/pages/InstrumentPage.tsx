@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, ErrorText, useAction } from "../components/ui";
 import { api } from "../lib/api";
 import { PARTY_KIND, STATUS_NAME, STATUS_TONE, day, naira, when } from "../lib/format";
@@ -12,6 +12,7 @@ const who = (p?: PartyIn) => (p ? [p.name, p.kind && p.kind !== "person" ? PARTY
 export default function InstrumentPage({ me }: { me: Me }) {
   const { id = "" } = useParams();
   const ins = useLoad(() => api.instrument(id), [id]);
+  const go = useNavigate();
   const { busy, run } = useAction();
   const [note, setNote] = useState("");
   if (ins.error) return <ErrorText error={ins.error} />;
@@ -27,7 +28,11 @@ export default function InstrumentPage({ me }: { me: Me }) {
     <>
       <div className="head">
         <h1><span className="mono" style={{ fontSize: 22 }}>{i.number}</span> <span className={`ge-badge ${STATUS_TONE[i.status]}`}>{STATUS_NAME[i.status]}</span></h1>
-        <Link to={`/parcels/${i.parcel_id}`}>Parcel {i.pin}</Link>
+        <div className="actions">
+          {me.role !== "viewer" && me.can_write && (!me.features.length || me.features.includes("fees")) && (i.status === "lodged" || i.status === "registered") &&
+            <Button small busy={busy === "fee"} onClick={async () => { const c = await run("fee", () => api.instrumentFee(id), "Fee charged"); if (c) go(`/charges/${c.id}`); }}>Charge the fee</Button>}
+          <Link to={`/parcels/${i.parcel_id}`}>Parcel {i.pin}</Link>
+        </div>
       </div>
       <div className="two">
         <section className="ge-card">

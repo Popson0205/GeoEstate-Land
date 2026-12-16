@@ -21,6 +21,9 @@ import ControlPage from "./pages/ControlPage";
 import LayoutImportPage from "./pages/LayoutImportPage";
 import EnumerationPage from "./pages/EnumerationPage";
 import EnumSourcePage from "./pages/EnumSourcePage";
+import ChargePage from "./pages/ChargePage";
+import { NoticePage, ReceiptPage } from "./pages/ChargeDocPage";
+import FeesPage from "./pages/FeesPage";
 
 /** Land Registry has no sign-in page of its own: someone not signed in goes to Geohub and comes straight back. */
 /** The shared GeoEstate launch screen (public/geoestate-splash.js): say what is happening while the app starts, and when it is ready. */
@@ -75,6 +78,10 @@ export default function App() {
           <Route path="/enumeration/:id" element={<EnumSourcePage me={me} />} />
           <Route path="/instruments" element={<InstrumentsPage />} />
           <Route path="/instruments/:id" element={<InstrumentPage me={me} />} />
+          <Route path="/fees" element={<FeesPage me={me} />} />
+          <Route path="/charges/:id" element={<ChargePage me={me} />} />
+          <Route path="/charges/:id/notice" element={<NoticePage me={me} />} />
+          <Route path="/receipts/:id" element={<ReceiptPage me={me} />} />
           <Route path="/parties/:id" element={<PartyPage />} />
           <Route path="/settings" element={<SettingsPage me={me} />} />
           <Route path="/settings/control" element={<ControlPage me={me} />} />

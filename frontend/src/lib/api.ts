@@ -1,4 +1,4 @@
-import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register } from "./types";
+import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: Record<string, unknown>) { super(message); }
@@ -88,6 +88,22 @@ export const api = {
   enumImport: (id: string, feature_ids: string[], lodge_claims: boolean, close?: Record<string, string>) =>
     req<EnumResult[]>("POST", `/enumeration/sources/${id}/import`, { feature_ids, lodge_claims, ...(close ? { close } : {}) }),
   enumClaims: (id: string) => req<{ pin: string; ok: boolean; number?: string; problems?: string[] }[]>("POST", `/enumeration/sources/${id}/claims`),
+  charges: (f: { state?: string; kind?: string; year?: string; q?: string; party_id?: string; offset?: string } = {}) => req<{ total: number; items: Charge[] }>("GET", `/charges${q(f)}`),
+  feeSummary: (year?: string) => req<FeeSummary>("GET", `/fees/summary${q({ year })}`),
+  arrears: () => req<ArrearsRow[]>("GET", "/fees/arrears"),
+  parcelCharges: (id: string) => req<Statement>("GET", `/parcels/${id}/charges`),
+  charge: (id: string) => req<Charge>("GET", `/charges/${id}`),
+  notice: (id: string) => req<Notice>("GET", `/charges/${id}/notice`),
+  receipt: (id: string) => req<Receipt>("GET", `/payments/${id}/receipt`),
+  raiseCharge: (parcel: string, b: { kind: string; amount_ngn: number; description?: string; due_on?: string | null; period_year?: number | null }) => req<Charge>("POST", `/parcels/${parcel}/charges`, b),
+  instrumentFee: (id: string, amount_ngn?: number) => req<Charge>("POST", `/instruments/${id}/fee`, amount_ngn ? { amount_ngn } : {}),
+  runRent: (year: number, dry_run: boolean) => req<RentRun>("POST", "/fees/ground-rent/run", { year, dry_run }),
+  pay: (id: string, b: { amount_ngn: number; paid_on?: string | null; method: string; reference?: string; note?: string }) => req<{ payment_id: string; receipt_no: string; charge: Charge }>("POST", `/charges/${id}/payments`, b),
+  voidPayment: (id: string, reason: string) => req<Charge>("POST", `/payments/${id}/void`, { reason }),
+  waive: (id: string, reason: string) => req<Charge>("POST", `/charges/${id}/waive`, { reason }),
+  cancelCharge: (id: string, reason: string) => req<Charge>("POST", `/charges/${id}/cancel`, { reason }),
+  rates: () => req<Rates>("GET", "/settings/fees"),
+  saveRates: (b: Omit<Rates, "instrument_kinds">) => req<Rates>("PUT", "/settings/fees", b),
   audit: (before?: number) => req<AuditEntry[]>("GET", `/audit${before ? `?before=${before}` : ""}`),
 };
 

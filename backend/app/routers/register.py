@@ -29,7 +29,7 @@ from ..audit import audit
 from ..db import get_conn
 from ..errors import Problem
 from ..identity import need
-from .parcels import insert_parcel, org_settings, steps
+from .parcels import has, insert_parcel, org_settings, steps
 
 router = APIRouter(tags=["titles and land records"])
 
@@ -240,6 +240,18 @@ async def assess(conn, user, parcel: dict, kind: str, d: dict, ignore: UUID | No
             e = next((e for e in reg["encumbrances"] if str(e["id"]) == str(d.get("encumbrance_id"))), None)
             if not e:
                 problems.append("That mortgage, caveat or lease is not on the title (it may already be discharged).")
+    if t and kind in ("transfer", "mortgage") and has(user, "fees"):
+        cur = await conn.execute(
+            "SELECT coalesce(sum(owed), 0) AS owed FROM (SELECT c.amount_ngn - coalesce((SELECT sum(p.amount_ngn) FROM payments p "
+            "WHERE p.charge_id = c.id AND p.voided_at IS NULL), 0) AS owed FROM charges c WHERE c.title_id = %s AND c.kind = 'ground_rent' "
+            "AND c.status = 'open' AND c.due_on < current_date) x WHERE owed > 0", (t["id"],))
+        owed = (await cur.fetchone())["owed"]
+        if owed > 0:
+            msg = f"Ground rent of ₦{owed:,.2f} is overdue on title {t['title_no']}"
+            if (await org_settings(conn, user))["block_on_arrears"]:
+                problems.append(msg + f": pay it before this {kind} is registered.")
+            else:
+                warnings.append(msg + ".")
     if kind in ("grant", "transfer"):
         hs = d.get("holders", [])
         if not hs:

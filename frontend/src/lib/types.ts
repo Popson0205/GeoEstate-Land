@@ -101,3 +101,22 @@ export interface LegFix { leg: number; bearing: number; bearing_dms: string; dis
 /** A traverse a registrar closed to its starting point: the plan's last leg and the one used instead, who and why. */
 export interface ClosedToStart { leg: number; bearing_dms: string; distance_m: number; plan_bearing_dms: string; plan_distance_m: number;
   plan_misclosure_m: number; plan_ratio: number; reason: string; by?: string }
+
+/** Ground rent and fees */
+export type ChargeState = "open" | "part_paid" | "overdue" | "paid" | "waived" | "cancelled";
+export interface Payment { id: string; charge_id: string; receipt_no: string; amount_ngn: number; paid_on: string; method: string; reference: string; note: string;
+  received_by_name: string; received_at: string; voided_at: string | null; voided_by_name: string | null; void_reason: string }
+export interface Charge { id: string; number: string; parcel_id: string; pin: string; parcel_address: string; locality: string; area_sqm: number;
+  title_id: string | null; title_no: string | null; instrument_id: string | null; party_id: string | null; party_name: string | null;
+  kind: string; kind_name: string; description: string; period_year: number | null; amount_ngn: number; due_on: string; status: string; state: ChargeState;
+  paid_ngn: number; balance_ngn: number; waived_ngn: number; days_overdue: number; penalty_ngn: number; owing_ngn: number;
+  closed_by_name: string | null; closed_at: string | null; closed_note: string; raised_by_name: string; raised_at: string; payments?: Payment[] }
+export interface FeeTotals { charges: number; billed_ngn: number; collected_ngn: number; waived_ngn: number; outstanding_ngn: number; overdue_ngn: number; overdue_charges: number; penalty_ngn: number }
+export interface FeeSummary { year: number | null; total: FeeTotals; by_kind: (FeeTotals & { kind: string; kind_name: string })[] }
+export interface ArrearsRow { party_id: string | null; party_name: string; charges: number; parcels: number; balance_ngn: number; penalty_ngn: number; owing_ngn: number; oldest_due: string; days_overdue: number }
+export interface Statement { items: Charge[]; billed_ngn: number; paid_ngn: number; owing_ngn: number; overdue_ngn: number }
+export interface Rates { late_penalty_pct: number; rent_due_month: number; rent_due_day: number; block_on_arrears: boolean;
+  fee_schedule: { flat: Record<string, number>; pct: Record<string, number> }; instrument_kinds: { kind: string; name: string }[] }
+export interface RentRun { year: number; due_on: string; dry_run: boolean; count: number; total_ngn: number; without_party: number; sample: { pin: string; title_no: string; amount_ngn: number }[] }
+export interface Notice { organization: string; issued_on: string; charge: Charge; party: { name: string; id_type: string; id_no: string; phone: string; email: string; address: string } | null; payments: Payment[]; late_penalty_pct: number }
+export interface Receipt { organization: string; payment: Payment; charge: Charge }
