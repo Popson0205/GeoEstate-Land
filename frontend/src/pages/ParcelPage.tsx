@@ -9,6 +9,7 @@ import type { Me, Parcel } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 import { describe } from "./ActivityPage";
 import { Folio, InstrumentLine } from "../components/RegisterView";
+import ParcelCharges from "../components/ParcelCharges";
 
 const fix = (n: number | null, d: number) => (n == null ? "—" : n.toLocaleString("en-NG", { minimumFractionDigits: d, maximumFractionDigits: d }));
 
@@ -161,6 +162,7 @@ export default function ParcelPage({ me }: { me: Me }) {
             : <p className="ge-muted" style={{ margin: 0 }}>None lodged yet.</p>)}
         </section>
       </div>
+      <div style={{ marginTop: 18 }}>{(!me.features.length || me.features.includes("fees")) && <ParcelCharges id={x.id} me={me} />}</div>
       <section className="ge-card" style={{ marginTop: 18 }}>
         <h2>Survey plan</h2>
         <figure className="plan-figure"><PlanDrawing beacons={x.beacons} /></figure>

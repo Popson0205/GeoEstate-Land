@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AboutCard from "../components/AboutCard";
 import { Button, ErrorText, useAction } from "../components/ui";
+import FeesCard from "../components/FeesCard";
 import WorkflowCard from "../components/WorkflowCard";
 import { api } from "../lib/api";
 import type { Me } from "../lib/types";
@@ -58,6 +59,7 @@ export default function SettingsPage({ me }: { me: Me }) {
         </div>
         <div className="actions" style={{ marginTop: 16 }}><Button type="submit" variant="primary" busy={busy === "save"} disabled={ro || !s.data}>Save</Button></div>
       </form>
+      <FeesCard readOnly={ro} />
       <WorkflowCard readOnly={ro} allowed={s.data?.workflows_allowed ?? true} />
       <section className="ge-card">
         <h2>Ground control</h2>

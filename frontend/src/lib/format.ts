@@ -62,3 +62,6 @@ export function joinBearing(d: string, m: string, s: string): string | null {
   if (Number(D) >= 360 || Number(M) >= 60 || Number(S) >= 60) return null;
   return `${D}°${M}'${S}"`;
 }
+export const CHARGE_STATE: Record<string, [string, string]> = { open: ["Owing", "ge-badge-info"], part_paid: ["Part paid", "ge-badge-warn"], overdue: ["Overdue", "ge-badge-bad"],
+  paid: ["Paid", "ge-badge-ok"], waived: ["Waived", ""], cancelled: ["Cancelled", ""] };
+export const METHOD_NAME: Record<string, string> = { cash: "Cash", transfer: "Bank transfer", bank: "Paid at bank", pos: "POS", cheque: "Cheque", online: "Online", other: "Other" };
