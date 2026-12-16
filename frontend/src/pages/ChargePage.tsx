@@ -50,10 +50,10 @@ export default function ChargePage({ me }: { me: Me }) {
         <form className="ge-card" onSubmit={(e) => { e.preventDefault(); void record(); }}>
           <h2>Record a payment</h2>
           <div className="form-grid">
-            <label>Amount (₦)<input type="number" min="0.01" step="0.01" max={x.balance_ngn} required value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
-            <label>How<select value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{Object.entries(METHOD_NAME).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-            <label>Teller, RRR or cheque no.<input value={pay.reference} maxLength={120} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
-            <label>Paid on<input type="date" value={pay.paid_on} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></label>
+            <label className="ge-field">Amount (₦)<input type="number" min="0.01" step="0.01" max={x.balance_ngn} required value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></label>
+            <label className="ge-field">How<select value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value })}>{Object.entries(METHOD_NAME).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+            <label className="ge-field">Teller, RRR or cheque no.<input value={pay.reference} maxLength={120} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></label>
+            <label className="ge-field">Paid on<input type="date" value={pay.paid_on} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></label>
           </div>
           <div className="actions" style={{ marginTop: 12 }}>
             <Button variant="primary" type="submit" busy={busy === "pay"}>Record payment</Button>
@@ -76,7 +76,7 @@ export default function ChargePage({ me }: { me: Me }) {
       {reg && open && (
         <section className="ge-card">
           <h2>Registrars</h2>
-          <label>Reason (needed to void a payment, write off what is left, or cancel the charge)
+          <label className="ge-field">Reason (needed to void a payment, write off what is left, or cancel the charge)
             <input value={why} maxLength={300} onChange={(e) => setWhy(e.target.value)} /></label>
           <div className="actions" style={{ marginTop: 12 }}>
             <Button busy={busy === "waive"} disabled={why.trim().length < 3 || x.balance_ngn <= 0} onClick={() => close("waive")}>Write off {naira(x.balance_ngn)}</Button>

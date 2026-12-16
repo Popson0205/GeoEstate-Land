@@ -26,9 +26,9 @@ export default function FeesCard({ readOnly }: { readOnly: boolean }) {
       <h2>Ground rent and fees</h2>
       <ErrorText error={r.error} />
       <div className="form-grid">
-        <label>Interest on overdue amounts (% a year)<input type="number" min={0} max={100} step="0.01" disabled={readOnly} value={f.late_penalty_pct} onChange={(e) => setF({ ...f, late_penalty_pct: Number(e.target.value) })} /></label>
-        <label>Ground rent falls due: month<input type="number" min={1} max={12} disabled={readOnly} value={f.rent_due_month} onChange={(e) => setF({ ...f, rent_due_month: Number(e.target.value) })} /></label>
-        <label>day (1 to 28)<input type="number" min={1} max={28} disabled={readOnly} value={f.rent_due_day} onChange={(e) => setF({ ...f, rent_due_day: Number(e.target.value) })} /></label>
+        <label className="ge-field">Interest on overdue amounts (% a year)<input type="number" min={0} max={100} step="0.01" disabled={readOnly} value={f.late_penalty_pct} onChange={(e) => setF({ ...f, late_penalty_pct: Number(e.target.value) })} /></label>
+        <label className="ge-field">Ground rent falls due: month<input type="number" min={1} max={12} disabled={readOnly} value={f.rent_due_month} onChange={(e) => setF({ ...f, rent_due_month: Number(e.target.value) })} /></label>
+        <label className="ge-field">Due day (1 to 28)<input type="number" min={1} max={28} disabled={readOnly} value={f.rent_due_day} onChange={(e) => setF({ ...f, rent_due_day: Number(e.target.value) })} /></label>
         <label className="wide"><span><input type="checkbox" disabled={readOnly} checked={f.block_on_arrears} onChange={(e) => setF({ ...f, block_on_arrears: e.target.checked })} /> Overdue ground rent stops a transfer or mortgage being lodged or registered (otherwise it is only a warning)</span></label>
       </div>
       <h3>Fee for each instrument</h3>
