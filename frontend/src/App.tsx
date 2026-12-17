@@ -1,3 +1,5 @@
+import TeamPage from "./pages/TeamPage";
+import ApprovalsPage from "./pages/ApprovalsPage";
 import { useCallback, useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import Bar from "./components/Bar";
@@ -85,6 +87,8 @@ export default function App() {
           <Route path="/parties/:id" element={<PartyPage />} />
           <Route path="/settings" element={<SettingsPage me={me} />} />
           <Route path="/settings/control" element={<ControlPage me={me} />} />
+          <Route path="/team" element={<TeamPage me={me} />} />
+          <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="*" element={<div className="ge-card"><h1>Not found</h1><p><a href="/">Back to the register</a></p></div>} />
         </Routes>

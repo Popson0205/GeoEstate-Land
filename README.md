@@ -101,6 +101,18 @@ People sign in with their Geohub account; Land Registry has no accounts of its o
 The organization needs a Land Registry licence in Geohub (Admin → the organization → Products, or from an invoice in the CRM).
 Demo, active and grace licences can change things; an expired one is read-only; a suspended one is closed.
 
+## Office roles and the approval chain
+
+A surveyor-general's office is more than three access levels, so each person can also be given a **role** in the office (Team page; an administrator or the
+Surveyor-General assigns them). The roles: Surveyor-General, Director, Plan examiner, Control officer, Cartographer / GIS officer, Records officer, Accounts officer,
+Legal / disputes officer, Front desk clerk, Auditor and System administrator. Each role maps onto viewer, officer or registrar access, so existing screens keep working.
+Someone with no role keeps the access they get from GeoEstate ID. People appear in the Team list the first time they sign in.
+
+**Approval chain** (Settings, needs the `workflows` feature, Land Registry Advanced): for each kind of change, choose from the Plan examiner, the Director and the
+Surveyor-General. They approve in that order; the work takes effect (a parcel becomes active, an instrument is registered) on the last step. Whoever lodged the work
+cannot approve it, only the holder of the current step's role can approve or reject, and the Approvals page lists what is waiting and whose turn it is. A kind with no
+chain keeps the plain count of registrars.
+
 ## Running it
 
 It shares Geohub's PostgreSQL (with PostGIS) and keeps its tables in the `land` schema, created on start.

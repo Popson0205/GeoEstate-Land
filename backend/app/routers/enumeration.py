@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .. import chain as chains
 from .. import identity
 from ..audit import audit
 from ..db import get_conn
@@ -318,7 +319,7 @@ async def import_features(sid: UUID, body: Pick, request: Request, user=Depends(
     _plan(user)
     s = await _source(conn, user, sid)
     st = await org_settings(conn, user)
-    pending = steps(st, "parcel") >= 1 and user["role"] != "registrar"
+    pending = chains.pending_new_parcel(st, user, steps(st, "parcel"))
     done = await _imports(conn, user, [str(x) for x in body.feature_ids])
     results = []
     for fid in body.feature_ids:

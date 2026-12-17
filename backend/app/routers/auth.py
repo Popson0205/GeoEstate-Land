@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from .. import identity
 from ..config import settings
 from ..geoestate_id import GeoEstateIDError
-from ..identity import current_user
+from ..identity import current_user, signed_in
 
 router = APIRouter(tags=["signing in"])
 
@@ -131,8 +131,8 @@ async def sign_out(request: Request):
 
 
 @router.get("/me", summary="Who is signed in, their role, and the licence")
-async def me(user=Depends(current_user)):
-    return {k: v for k, v in user.items() if k != "claims"} | {"geohub_url": settings.geohub_url}
+async def me(user=Depends(signed_in)):
+    return {k: v for k, v in user.items() if k != "claims" and not k.startswith("_")} | {"geohub_url": settings.geohub_url}
 
 
 @router.get("/apps", summary="The GeoEstate apps the organization has, for the app switcher")

@@ -1,3 +1,4 @@
+import ChainSteps from "../components/ChainSteps";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, ErrorText, useAction } from "../components/ui";
@@ -71,15 +72,16 @@ export default function InstrumentPage({ me }: { me: Me }) {
             {i.warnings && i.warnings.length > 0 && <div className="warnings"><ul>{i.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
             {(i.steps ?? 1) > 1 && <p className="ge-small" style={{ margin: 0 }}>This organization has <strong>{i.steps} registrars</strong> approve a {i.kind_name.toLowerCase()},
               neither of them whoever lodged it: {i.approvals?.length ?? 0} of {i.steps} so far.</p>}
-            {me.role === "registrar" && me.can_write && <>
+            {i.approval && <ChainSteps a={i.approval} />}
+            {(i.approval ? i.approval.can_act : me.role === "registrar") && me.can_write && <>
               <div className="ge-field"><label htmlFor="note">Note (needed to reject)</label><textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
               <div className="actions">
-                <Button variant="primary" busy={busy === "register"} disabled={!!i.problems?.length || i.approvals?.some((a) => a.by_id === me.id) || ((i.steps ?? 1) > 1 && i.lodged_by === me.id)}
-                  onClick={() => decide("register")}>{(i.steps ?? 1) - (i.approvals?.length ?? 0) > 1 ? `Approve (${(i.approvals?.length ?? 0) + 1} of ${i.steps})` : "Register"}</Button>
+                <Button variant="primary" busy={busy === "register"} disabled={!!i.problems?.length || (!i.approval && i.approvals?.some((a) => a.by_id === me.id)) || ((i.steps ?? 1) > 1 && i.lodged_by === me.id)}
+                  onClick={() => decide("register")}>{i.approval ? (i.approval.steps.filter((x) => !x.done).length > 1 ? `Approve (step ${i.approval.steps.filter((x) => x.done).length + 1} of ${i.approval.steps.length})` : "Approve and register") : (i.steps ?? 1) - (i.approvals?.length ?? 0) > 1 ? `Approve (${(i.approvals?.length ?? 0) + 1} of ${i.steps})` : "Register"}</Button>
                 <Button variant="danger" busy={busy === "reject"} disabled={note.trim().length < 3} onClick={() => decide("reject")}>Reject</Button>
               </div>
             </>}
-            {me.role !== "registrar" && <p className="ge-muted ge-small" style={{ margin: 0 }}>Waiting for a registrar.</p>}
+            {!(i.approval ? i.approval.can_act : me.role === "registrar") && <p className="ge-muted ge-small" style={{ margin: 0 }}>Waiting for {i.approval?.waiting_for_name ?? "a registrar"}.</p>}
             {me.can_write && (i.lodged_by === me.id || me.role === "registrar") &&
               <div><Button variant="ghost" small busy={busy === "withdraw"} onClick={() => decide("withdraw")}>Withdraw it</Button></div>}
           </section>

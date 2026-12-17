@@ -7,6 +7,7 @@ export interface Me {
   org_brand?: OrgBrand | null;
   product: { name: string; plan_name: string; status: string; licence_kind: string; subscription_ends: string | null; grace_ends: string | null } | null;
   geohub_url: string;
+  app_role?: string | null; app_role_name?: string | null; chain_role?: string | null; can_manage_users?: boolean;
 }
 export interface App { product: string; name: string; status: string; url: string | null; current: boolean }
 export interface Grid { epsg: number; name: string }
@@ -31,6 +32,7 @@ export interface ParcelRow {
   parents?: { id: string; pin: string; kind: string }[]; children?: { id: string; pin: string; kind: string }[];
 }
 export interface Parcel extends ParcelRow {
+  approval?: Approval;
   geometry: GeoJSON.Polygon; grid_name: string; beacons: Beacon[]; neighbours: { id: string; pin: string; land_use: string }[];
   history: { at: string; actor_name: string; action: string; details: Record<string, unknown> }[];
   parents: { id: string; pin: string; number: string; kind: string }[]; children: { id: string; pin: string; number: string; kind: string }[];
@@ -46,7 +48,7 @@ export interface Instrument {
   status: "lodged" | "registered" | "rejected" | "withdrawn"; data: Record<string, unknown> & { holders?: HolderData[]; party?: PartyIn; details?: string };
   instrument_date: string | null; reference: string; consideration_ngn: string | null; lodged_by: string; lodged_by_name: string; lodged_at: string;
   decided_by_name: string | null; decided_at: string | null; decision_note: string; problems?: string[]; warnings?: string[];
-  approvals?: { by_id: string; by_name: string; at: string; note: string }[]; steps?: number;
+  approvals?: { by_id: string; by_name: string; at: string; note: string }[]; steps?: number; approval?: Approval;
 }
 export interface Title {
   id: string; title_no: string; kind: string; kind_name: string; status: string; purpose: string; term_years: number | null;
@@ -120,3 +122,13 @@ export interface Rates { late_penalty_pct: number; rent_due_month: number; rent_
 export interface RentRun { year: number; due_on: string; dry_run: boolean; count: number; total_ngn: number; without_party: number; sample: { pin: string; title_no: string; amount_ngn: number }[] }
 export interface Notice { organization: string; issued_on: string; charge: Charge; party: { name: string; id_type: string; id_no: string; phone: string; email: string; address: string } | null; payments: Payment[]; late_penalty_pct: number }
 export interface Receipt { organization: string; payment: Payment; charge: Charge }
+
+export interface RoleInfo { key: string; name: string; does: string; access: Role; chain: boolean }
+export interface Member { user_id: string; name: string; email: string; org_role: string | null; role: string | null; role_name: string | null;
+  assigned_by_name: string | null; assigned_at: string | null; last_seen: string; is_me: boolean }
+export interface ChainKind { kind: string; name: string; chain: string[]; legacy_steps: number }
+export interface Chains { allowed: boolean; kinds: ChainKind[]; roles: { key: string; name: string }[]; holders: Record<string, string[]> }
+export interface ChainStep { step: number; role: string; name: string; current: boolean; done: { by_name: string; at: string; note: string } | null }
+export interface Approval { steps: ChainStep[]; waiting_for: string | null; waiting_for_name: string | null; can_act: boolean }
+export interface QueueItem { id: string; type: "parcel" | "instrument"; kind: string; kind_name: string; ref: string; by_name: string; at: string; parcel_pin?: string;
+  parcel_id?: string; locality?: string; steps_total: number; steps_done: number | null; waiting_for: string | null; waiting_for_name: string; can_act: boolean }

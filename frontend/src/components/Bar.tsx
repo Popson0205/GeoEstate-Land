@@ -63,7 +63,7 @@ export default function Bar({ me, onSignOut }: { me: Me; onSignOut: () => void }
   useEffect(() => { void api.apps().then(setApps, () => setApps([])); }, []);
   const notice = licenceNotice(me.product);
   const links: [string, string, boolean][] = [["/", "Register", true], ["/map", "Map", true], ["/instruments", "Instruments", true], ["/enumeration", "Enumeration", true], ["/fees", "Fees", !me.features.length || me.features.includes("fees")], ["/parcels/new", "New parcel", me.role !== "viewer"],
-    ["/settings", "Settings", me.role === "registrar"], ["/activity", "Activity", me.role === "registrar"]];
+    ["/approvals", "Approvals", me.role !== "viewer"], ["/team", "Team", true], ["/settings", "Settings", me.role === "registrar"], ["/activity", "Activity", me.role === "registrar"]];
   return (
     <>
       <header className="ge-bar">

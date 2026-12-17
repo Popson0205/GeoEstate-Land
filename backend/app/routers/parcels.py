@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from .. import geodesy
+from .. import chain as chains
 from ..audit import audit
 from ..db import get_conn
 from ..errors import Problem
@@ -266,7 +267,7 @@ async def create_parcel(body: ParcelIn, user=Depends(need("officer", write=True)
     if not c["ok"]:
         raise Problem(422, " ".join(c["problems"]), code="not_registrable", check=c)
     s = await org_settings(conn, user)
-    pending = steps(s, "parcel") >= 1 and user["role"] != "registrar"      # a registrar's own parcels need no one else
+    pending = chains.pending_new_parcel(s, user, steps(s, "parcel"))      # a registrar's own parcels need no one else, unless a chain is set
     pid, pin = await insert_parcel(conn, user, c["geometry"]["coordinates"][0], c["area_sqm"], c["perimeter_m"], c["beacons"],
                                    status="pending" if pending else "active", method=c["method"], source_epsg=c["epsg"],
                                    closure_error_m=(c["closure"] or {}).get("misclosure_m"), closure_ratio=(c["closure"] or {}).get("ratio"),
@@ -320,16 +321,42 @@ class Decision(BaseModel):
     note: str = Field("", max_length=2000)
 
 
-@router.post("/parcels/{parcel_id}/approve", summary="Approve a parcel waiting in the workflow (registrars): it joins the fabric")
-async def approve_parcel(parcel_id: UUID, body: Decision, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
-    return await _decide_parcel(conn, user, parcel_id, "active", body.note)
+@router.post("/parcels/{parcel_id}/approve", summary="Approve a parcel waiting in the workflow: it joins the fabric once the last step is taken")
+async def approve_parcel(parcel_id: UUID, body: Decision, user=Depends(need("officer", write=True)), conn=Depends(get_conn)):
+    chain = chains.chain_of(await org_settings(conn, user), "parcel")
+    if not chain:
+        if user["role"] != "registrar":
+            raise Problem(403, "Only registrars can do this.", code="forbidden")
+        return await _decide_parcel(conn, user, parcel_id, "active", body.note)
+    p = await _pending_parcel(conn, user, parcel_id)
+    if await chains.take(conn, user, "parcel", parcel_id, chain, p["created_by"], body.note):
+        return await _decide_parcel(conn, user, parcel_id, "active", body.note)
+    await audit(conn, user, "parcel.approve_step", "parcel", parcel_id, pin=p["pin"], role=user["chain_role"], note=body.note.strip() or None)
+    return await get_parcel(parcel_id, user, conn)
 
 
-@router.post("/parcels/{parcel_id}/reject", summary="Reject a parcel waiting in the workflow, with the reason (registrars)")
-async def reject_parcel(parcel_id: UUID, body: Decision, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
+@router.post("/parcels/{parcel_id}/reject", summary="Reject a parcel waiting in the workflow, with the reason")
+async def reject_parcel(parcel_id: UUID, body: Decision, user=Depends(need("officer", write=True)), conn=Depends(get_conn)):
     if len(body.note.strip()) < 3:
         raise Problem(422, "Say why it is rejected: whoever captured it will see this.", code="validation", fields={"note": ["missing"]})
+    chain = chains.chain_of(await org_settings(conn, user), "parcel")
+    if not chain:
+        if user["role"] != "registrar":
+            raise Problem(403, "Only registrars can do this.", code="forbidden")
+    else:
+        p = await _pending_parcel(conn, user, parcel_id)
+        await chains.may_reject(conn, user, "parcel", parcel_id, chain, p["created_by"])
     return await _decide_parcel(conn, user, parcel_id, "rejected", body.note)
+
+
+async def _pending_parcel(conn, user, parcel_id) -> dict:
+    cur = await conn.execute("SELECT pin, status, created_by FROM parcels WHERE id = %s AND org_id = %s FOR UPDATE", (parcel_id, user["org_id"]))
+    p = await cur.fetchone()
+    if not p:
+        raise Problem(404, "Parcel not found.", code="not_found")
+    if p["status"] != "pending":
+        raise Problem(409, f"{p['pin']} is not waiting for a decision.", code="decided")
+    return p
 
 
 async def _decide_parcel(conn, user, parcel_id, status, note):
@@ -413,6 +440,12 @@ async def get_parcel(parcel_id: UUID, user=Depends(need()), conn=Depends(get_con
     lin = await cur.fetchall()
     p["parents"] = [r for r in lin if r["rel"] == "parent"]
     p["children"] = [r for r in lin if r["rel"] == "child"]
+    chain = chains.chain_of(await org_settings(conn, user), "parcel")
+    if chain and p["status"] == "pending":
+        cur = await conn.execute("SELECT created_by FROM parcels WHERE id = %s", (parcel_id,))
+        p["approval"] = await chains.describe(conn, user, "parcel", parcel_id, chain, (await cur.fetchone())["created_by"])
+    elif chain:
+        p["approval"] = await chains.describe(conn, user, "parcel", parcel_id, chain, None, open_=False)
     return p
 
 
