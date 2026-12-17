@@ -3,18 +3,24 @@ import { api } from "../lib/api";
 import { day, when } from "../lib/format";
 import type { Me, SurveyorList } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
-import { ErrorText, useAction } from "../components/ui";
+import { ErrorText, useAction, useToast } from "../components/ui";
 
 /** The licensed surveyors this office accepts plans from, and the switch for the surveyor portal. */
 export default function SurveyorsPage({ me }: { me: Me }) {
   const l = useLoad(() => api.surveyors());
   const { busy, run } = useAction();
+  const toast = useToast();
   const [f, setF] = useState({ name: "", email: "", surcon_no: "", firm: "", valid_until: "" });
+  const [invite, setInvite] = useState(true);
   const can = me.role === "registrar" && me.can_write;
-  const apply = (x: SurveyorList | undefined) => { if (x) l.setData(x); };
+  const apply = (x: SurveyorList | undefined) => {
+    if (!x) return;
+    l.setData(x);
+    if (x.invitation) toast(x.invitation.sent ? "Invitation emailed" : `Not emailed: ${x.invitation.why ?? "try again"}. Give them the portal address yourself.`, x.invitation.sent ? undefined : "bad");
+  };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const got = await run("add", () => api.addSurveyor({ ...f, valid_until: f.valid_until || undefined }), "Surveyor added");
+    const got = await run("add", () => api.addSurveyor({ ...f, valid_until: f.valid_until || undefined, invite }), "Surveyor added");
     if (got) { apply(got); setF({ name: "", email: "", surcon_no: "", firm: "", valid_until: "" }); }
   };
   const d = l.data;
@@ -40,6 +46,8 @@ export default function SurveyorsPage({ me }: { me: Me }) {
           <label className="ge-field">Registration number (SURCON)<input value={f.surcon_no} onChange={(e) => setF({ ...f, surcon_no: e.target.value })} /></label>
           <label className="ge-field">Firm<input value={f.firm} onChange={(e) => setF({ ...f, firm: e.target.value })} /></label>
           <label className="ge-field">Accepted until (optional)<input type="date" value={f.valid_until} onChange={(e) => setF({ ...f, valid_until: e.target.value })} /></label>
+          <label className="ge-field" style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} />
+            <span>Email them an invitation to the portal</span></label>
           <button className="ge-btn ge-btn-primary" type="submit" disabled={busy === "add"}>Add surveyor</button>
         </form>
       </section>}
@@ -47,13 +55,15 @@ export default function SurveyorsPage({ me }: { me: Me }) {
         <h2>On the list</h2>
         {d && !d.surveyors.length && <p>No surveyors yet.</p>}
         {d && d.surveyors.length > 0 && <div className="table-wrap"><table className="ge-table">
-          <thead><tr><th>Surveyor</th><th>SURCON</th><th>Accepted until</th><th>Plans sent</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Surveyor</th><th>SURCON</th><th>Accepted until</th><th>Plans sent</th><th>Invitation</th><th>Status</th><th /></tr></thead>
           <tbody>{d.surveyors.map((s) => (
             <tr key={s.id}>
               <td>{s.name}<div className="ge-muted ge-small">{s.firm ? `${s.firm} · ` : ""}{s.email}</div></td>
               <td>{s.surcon_no || "\u2014"}</td>
               <td>{s.valid_until ? day(s.valid_until) : "Until suspended"}</td>
               <td>{s.submissions}{s.last_submitted && <div className="ge-muted ge-small">last {when(s.last_submitted)}</div>}</td>
+              <td>{s.invited_at ? <>Sent {day(s.invited_at.slice(0, 10))}</> : <span className="ge-muted">Not sent</span>}
+                {can && <div><button className="ge-btn" disabled={busy === `i${s.id}`} onClick={() => void run(`i${s.id}`, () => api.reinviteSurveyor(s.id)).then(apply)}>{s.invited_at ? "Send again" : "Send invitation"}</button></div>}</td>
               <td>{s.status === "active" ? "Active" : <strong>Suspended</strong>}</td>
               <td>{can && <>
                 <button className="ge-btn" disabled={busy === s.id} onClick={() => void run(s.id, () => api.changeSurveyor(s.id, { status: s.status === "active" ? "suspended" : "active" }),

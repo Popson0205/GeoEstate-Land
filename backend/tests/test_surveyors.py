@@ -121,3 +121,26 @@ def test_a_bad_email_is_refused(client, person):
     admin, _ = team(person)
     r = admin.post("/surveyors", json={"name": "Tunde Ojo", "email": "not-an-email"})
     assert r.status_code == 422
+
+
+def test_adding_a_surveyor_emails_an_invitation_and_it_can_be_resent(client, person):
+    admin, _ = team(person)
+    HUB.invites.clear()
+    sv = Surveyor(client)
+    r = admin.post("/surveyors", json={"name": "Tunde Ojo", "email": sv.email})
+    assert r.status_code == 201 and r.json()["invitation"] == {"sent": True, "why": None}
+    sent = HUB.invites[0]
+    assert sent["to"] == sv.email and sent["office"] == admin.claims["org"]["name"] and sent["invited_by"] == admin.claims["name"]
+    row = r.json()["surveyors"][0]
+    assert row["invited_at"]
+    other = Surveyor(client)
+    HUB.invites.clear()
+    assert admin.post("/surveyors", json={"name": "Ngozi Eze", "email": other.email, "invite": False}).json()["invitation"] is None and not HUB.invites
+    HUB.mail_off = True
+    try:
+        again = admin.post(f"/surveyors/{row['id']}/invite")
+        assert again.status_code == 200 and again.json()["invitation"]["sent"] is False and "no email" in again.json()["invitation"]["why"]
+    finally:
+        HUB.mail_off = False
+    assert admin.post(f"/surveyors/{row['id']}/invite").json()["invitation"]["sent"] is True
+    assert team(person)[1]["clerk"].post(f"/surveyors/{row['id']}/invite").status_code == 403

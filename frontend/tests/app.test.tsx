@@ -425,7 +425,7 @@ describe("Land Registry", () => {
     const list = { enabled: false, portal_url: "https://land.example/portal", surveyors: [] as unknown[] };
     routes["GET /surveyors"] = () => [200, list];
     routes["PUT /surveyors/portal"] = (b) => [200, { ...list, enabled: (b as { enabled: boolean }).enabled }];
-    routes["POST /surveyors"] = (b) => [201, { ...list, surveyors: [{ id: "s1", ...(b as object), status: "active", submissions: 0, last_submitted: null, added_by_name: "A", created_at: "2026-12-01T00:00:00Z" }] }];
+    routes["POST /surveyors"] = (b) => [201, { ...list, invitation: { sent: false, why: "Geohub has no email sending set up, so nothing was sent." }, surveyors: [{ id: "s1", ...(b as object), invited_at: null, status: "active", submissions: 0, last_submitted: null, added_by_name: "A", created_at: "2026-12-01T00:00:00Z" }] }];
     open("/surveyors");
     fireEvent.click(await screen.findByLabelText(/Accept plans from surveyors/));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/surveyors/portal")?.body).toEqual({ enabled: true }));
@@ -433,6 +433,8 @@ describe("Land Registry", () => {
     fireEvent.change(screen.getByLabelText(/Email they sign in with/), { target: { value: "tunde@survey.ng" } });
     fireEvent.click(screen.getByRole("button", { name: "Add surveyor" }));
     await screen.findByText("Tunde Ojo");
+    await screen.findByText(/Not emailed: Geohub has no email sending/);
+    expect(calls.find((c) => c.method === "POST" && c.path === "/surveyors")?.body).toMatchObject({ invite: true });
   });
 
   it("shows a surveyor their offices and where each plan stands", async () => {

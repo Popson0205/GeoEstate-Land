@@ -10,12 +10,14 @@ from pydantic import BaseModel, Field, field_validator
 from ..audit import audit
 from ..db import get_conn
 from ..errors import Problem
+from .. import identity
+from ..geoestate_id import GeoEstateIDError
 from ..identity import need
 from .parcels import org_settings
 
 router = APIRouter(tags=["surveyors"])
 
-LIST = ("SELECT s.id, s.name, s.email, s.surcon_no, s.firm, s.valid_until, s.status, s.added_by_name, s.created_at, "
+LIST = ("SELECT s.id, s.name, s.email, s.surcon_no, s.firm, s.valid_until, s.status, s.added_by_name, s.created_at, s.invited_at, "
         "  (SELECT count(*) FROM submissions x WHERE x.surveyor_id = s.id) AS submissions, "
         "  (SELECT max(x.created_at) FROM submissions x WHERE x.surveyor_id = s.id) AS last_submitted "
         "FROM surveyors s WHERE s.org_id = %s ORDER BY lower(s.name)")
@@ -27,7 +29,7 @@ class SurveyorIn(BaseModel):
     surcon_no: str = Field("", max_length=60)
     firm: str = Field("", max_length=160)
     valid_until: date | None = None
-
+    invite: bool = Field(True, description="Email them an invitation to the portal")
 
     @field_validator("email")
     @classmethod
@@ -71,6 +73,28 @@ async def switch(body: PortalSwitch, user=Depends(need("registrar", write=True))
     return await _all(conn, user)
 
 
+async def _invite(conn, user, row: dict) -> dict:
+    """Have Geohub email the surveyor; remember when it went. Never fails the request: the office is told if it could not be sent."""
+    import anyio
+    try:
+        got = await anyio.to_thread.run_sync(lambda: identity.client().invite(row["email"], row["name"], user["org_name"] or "the Lands office", user["name"]))
+    except GeoEstateIDError as e:
+        return {"sent": False, "why": str(e)}
+    if got.get("sent"):
+        await conn.execute("UPDATE surveyors SET invited_at = now() WHERE id = %s", (row["id"],))
+        await audit(conn, user, "surveyor.invite", "surveyor", row["id"], name=row["name"])
+    return {"sent": bool(got.get("sent")), "why": None if got.get("sent") else "Geohub has no email sending set up, so nothing was sent."}
+
+
+@router.post("/surveyors/{sid}/invite", summary="Email the surveyor the invitation again")
+async def reinvite(sid: UUID, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
+    cur = await conn.execute("SELECT id, name, email FROM surveyors WHERE id = %s AND org_id = %s", (sid, user["org_id"]))
+    row = await cur.fetchone()
+    if not row:
+        raise Problem(404, "Surveyor not found.", code="not_found")
+    return {**await _all(conn, user), "invitation": await _invite(conn, user, row)}
+
+
 @router.post("/surveyors", status_code=201, summary="Accept a licensed surveyor")
 async def add(body: SurveyorIn, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
     s = await org_settings(conn, user)
@@ -85,7 +109,8 @@ async def add(body: SurveyorIn, user=Depends(need("registrar", write=True)), con
                              (user["org_id"], body.name.strip(), email, body.surcon_no.strip(), body.firm.strip(), body.valid_until, user["name"]))
     sid = (await cur.fetchone())["id"]
     await audit(conn, user, "surveyor.add", "surveyor", sid, name=body.name.strip(), surcon_no=body.surcon_no.strip() or None)
-    return {**await _all(conn, user), "added": str(sid), "portal_was_off": not s["surveyor_portal"]}
+    invitation = await _invite(conn, user, {"id": sid, "name": body.name.strip(), "email": email}) if body.invite else None
+    return {**await _all(conn, user), "added": str(sid), "portal_was_off": not s["surveyor_portal"], "invitation": invitation}
 
 
 @router.patch("/surveyors/{sid}", summary="Change a surveyor's details, or suspend or restore them")

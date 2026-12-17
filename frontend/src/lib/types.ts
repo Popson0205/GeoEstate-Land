@@ -134,8 +134,8 @@ export interface QueueItem { id: string; type: "parcel" | "instrument"; kind: st
   parcel_id?: string; locality?: string; steps_total: number; steps_done: number | null; waiting_for: string | null; waiting_for_name: string; can_act: boolean }
 
 export interface Surveyor { id: string; name: string; email: string; surcon_no: string; firm: string; valid_until: string | null; status: "active" | "suspended";
-  added_by_name: string; created_at: string; submissions: number; last_submitted: string | null }
-export interface SurveyorList { enabled: boolean; portal_url: string; surveyors: Surveyor[] }
+  added_by_name: string; created_at: string; invited_at: string | null; submissions: number; last_submitted: string | null }
+export interface SurveyorList { enabled: boolean; portal_url: string; surveyors: Surveyor[]; invitation?: { sent: boolean; why: string | null } | null }
 export interface PortalOffice { org_id: string; name: string; surcon_no: string; firm: string; valid_until: string | null }
 export interface PortalMe { id: string; name: string; email: string; offices: PortalOffice[] }
 export interface PortalPlan { points: { x: number; y: number; beacon: string }[]; epsg?: number; plan_area_sqm?: number; survey_plan_no: string; survey_date?: string;
