@@ -115,3 +115,9 @@ def test_bad_plans_are_refused_with_reasons_and_tokens_do_not_cross(client, pers
     assert sv.get("/me").status_code == 401
     client.cookies.clear(); client.cookies.set(portal.PAT, c.cookies[identity.AT])
     assert client.get("/portal/me").status_code == 401
+
+
+def test_a_bad_email_is_refused(client, person):
+    admin, _ = team(person)
+    r = admin.post("/surveyors", json={"name": "Tunde Ojo", "email": "not-an-email"})
+    assert r.status_code == 422
