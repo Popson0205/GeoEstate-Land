@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import AboutCard from "../components/AboutCard";
 import { Button, ErrorText, useAction } from "../components/ui";
 import FeesCard from "../components/FeesCard";
+import ChainCard from "../components/ChainCard";
 import WorkflowCard from "../components/WorkflowCard";
 import { api } from "../lib/api";
 import type { Me } from "../lib/types";
@@ -61,6 +62,7 @@ export default function SettingsPage({ me }: { me: Me }) {
       </form>
       <FeesCard readOnly={ro} />
       <WorkflowCard readOnly={ro} allowed={s.data?.workflows_allowed ?? true} />
+      <ChainCard readOnly={ro || !me.can_manage_users} />
       <section className="ge-card">
         <h2>Ground control</h2>
         <p className="ge-small ge-muted" style={{ marginTop: 0 }}>Old plans on the Minna grids can sit metres off the true ground. With control points whose true positions

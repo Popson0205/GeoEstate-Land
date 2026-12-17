@@ -1,3 +1,4 @@
+import ChainSteps from "../components/ChainSteps";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import MapView from "../components/MapView";
@@ -69,10 +70,11 @@ function Pending({ p, me, onDone }: { p: Parcel; me: Me; onDone: (p: Parcel) => 
   const { busy, run } = useAction();
   return (
     <section className="ge-card" style={{ borderColor: "#e9c97a" }}>
-      <h2>Waiting for a registrar</h2>
+      <h2>Waiting for {p.approval?.waiting_for_name ?? "a registrar"}</h2>
+      {p.approval && <ChainSteps a={p.approval} />}
       <p className="ge-small" style={{ marginTop: 0 }}>{p.created_by_name} captured this parcel. Until a registrar approves it, it holds its ground (nothing else can
         overlap it) but no title or dealing can be lodged on it.</p>
-      {me.role === "registrar" && me.can_write && <>
+      {(p.approval ? p.approval.can_act : me.role === "registrar") && me.can_write && <>
         <div className="ge-field"><label htmlFor="pnote">Note (needed to reject)</label><input id="pnote" value={note} onChange={(e) => setNote(e.target.value)} /></div>
         <div className="actions" style={{ marginTop: 10 }}>
           <Button variant="primary" busy={busy === "a"} onClick={async () => { const n = await run("a", () => api.approveParcel(p.id, note), `${p.pin} approved`); if (n) onDone(n); }}>Approve</Button>

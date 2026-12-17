@@ -25,6 +25,8 @@ from pydantic import BaseModel, Field, field_validator
 from shapely.geometry import shape
 
 from .. import fabric, geodesy
+from .. import chain as chains
+from ..roles import name_of
 from ..audit import audit
 from ..db import get_conn
 from ..errors import Problem
@@ -355,9 +357,11 @@ async def lodge(parcel_id: UUID, body: LodgeIn, user=Depends(need("officer", wri
     problems, warnings = await assess(conn, user, parcel, k, d)
     if problems:
         raise Problem(422, " ".join(problems), code="not_registrable", problems=problems, warnings=warnings)
-    if body.register_now and user["role"] != "registrar":
+    if body.register_now and user["role"] != "registrar" and not chains.chain_of(await org_settings(conn, user), k):
         raise Problem(403, "Only registrars can register an instrument.", code="forbidden")
-    need_n = steps(await org_settings(conn, user), k)
+    st = await org_settings(conn, user)
+    chain = chains.chain_of(st, k)
+    need_n = steps(st, k)
     cur = await conn.execute("UPDATE settings SET instrument_next = instrument_next + 1 WHERE org_id = %s RETURNING instrument_next - 1 AS n",
                              (user["org_id"],))
     number = f"INS/{date.today().year}/{(await cur.fetchone())['n']:06d}"
@@ -367,6 +371,11 @@ async def lodge(parcel_id: UUID, body: LodgeIn, user=Depends(need("officer", wri
         (user["org_id"], number, parcel_id, k, Jsonb(d), body.instrument_date, body.reference.strip(), body.consideration_ngn, user["id"], user["name"]))
     iid = (await cur.fetchone())["id"]
     await audit(conn, user, "instrument.lodge", "parcel", parcel_id, pin=parcel["pin"], number=number, kind=k)
+    if chain:
+        if body.register_now:
+            warnings.append("This kind of change goes through the approval chain, so it was lodged and is waiting for the "
+                            f"{name_of(chain[0])}.")
+        return {**await _instrument(conn, user, iid), "warnings": warnings}
     if need_n == 0 or (body.register_now and need_n == 1):
         return await _register(conn, user, iid, "", auto=need_n == 0)
     if body.register_now:
@@ -382,7 +391,11 @@ async def _instrument(conn, user, iid) -> dict:
     out = _out(i)
     cur = await conn.execute("SELECT by_id, by_name, at, note FROM approvals WHERE target_type = 'instrument' AND target_id = %s ORDER BY at", (iid,))
     out["approvals"] = await cur.fetchall()
-    out["steps"] = steps(await org_settings(conn, user), i["kind"])
+    st = await org_settings(conn, user)
+    out["steps"] = steps(st, i["kind"])
+    chain = chains.chain_of(st, i["kind"])
+    if chain:
+        out["approval"] = await chains.describe(conn, user, "instrument", iid, chain, i["lodged_by"], open_=i["status"] == "lodged")
     return out
 
 
@@ -423,8 +436,16 @@ async def _register(conn, user, iid, note: str, auto: bool = False) -> dict:
     problems, _ = await assess(conn, user, parcel, k, d, ignore=iid)
     if problems:
         raise Problem(422, " ".join(problems), code="not_registrable", problems=problems)
-    need_n = steps(await org_settings(conn, user), k)
-    if not auto:
+    st = await org_settings(conn, user)
+    chain = chains.chain_of(st, k)
+    need_n = steps(st, k)
+    if chain:
+        if not await chains.take(conn, user, "instrument", iid, chain, ins["lodged_by"], note):
+            await audit(conn, user, "instrument.approve", "parcel", parcel["id"], pin=parcel["pin"], number=ins["number"], kind=k, role=user["chain_role"])
+            return await _instrument(conn, user, iid)
+    elif not auto:
+        if user["role"] != "registrar":
+            raise Problem(403, "Only registrars can do this.", code="forbidden")
         if need_n >= 2 and ins["lodged_by"] == user["id"]:
             raise Problem(403, "Whoever lodged it cannot also approve it: this organization's workflow has two other registrars do that.",
                           code="own_lodging")
@@ -481,15 +502,21 @@ async def _register(conn, user, iid, note: str, auto: bool = False) -> dict:
     return await _instrument(conn, user, iid)
 
 
-@router.post("/instruments/{iid}/register", summary="Register a lodged instrument (registrars): the register changes")
-async def register(iid: UUID, body: Decision, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
+@router.post("/instruments/{iid}/register", summary="Approve a lodged instrument: the register changes once the last step is taken")
+async def register(iid: UUID, body: Decision, user=Depends(need("officer", write=True)), conn=Depends(get_conn)):
     return await _register(conn, user, iid, body.note)
 
 
-@router.post("/instruments/{iid}/reject", summary="Reject a lodged instrument, with the reason (registrars)")
-async def reject(iid: UUID, body: Decision, user=Depends(need("registrar", write=True)), conn=Depends(get_conn)):
+@router.post("/instruments/{iid}/reject", summary="Reject a lodged instrument, with the reason")
+async def reject(iid: UUID, body: Decision, user=Depends(need("officer", write=True)), conn=Depends(get_conn)):
     if len(body.note.strip()) < 3:
         raise Problem(422, "Say why it is rejected: the person who lodged it will see this.", code="validation", fields={"note": ["missing"]})
+    i = await _instrument(conn, user, iid)
+    chain = chains.chain_of(await org_settings(conn, user), i["kind"])
+    if chain and i["status"] == "lodged":
+        await chains.may_reject(conn, user, "instrument", iid, chain, i["lodged_by"])
+    elif user["role"] != "registrar":
+        raise Problem(403, "Only registrars can do this.", code="forbidden")
     return await _decide(conn, user, iid, "rejected", body.note)
 
 

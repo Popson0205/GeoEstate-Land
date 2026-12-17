@@ -377,4 +377,47 @@ describe("Land Registry", () => {
     await screen.findByText("Active parcels");
     expect(screen.queryByRole("link", { name: "Fees" })).toBeNull();
   });
+
+  it("lists the team and lets an administrator give a role", async () => {
+    routes["GET /me"] = ok({ ...ME, can_manage_users: true });
+    routes["GET /team/roles"] = ok([{ key: "examiner", name: "Plan examiner", does: "Checks plans", access: "officer", chain: true }]);
+    routes["GET /team/members"] = ok([{ user_id: "u9", name: "Ngozi Eze", email: "n@x.ng", org_role: "member", role: null, role_name: null, assigned_by_name: null, assigned_at: null, last_seen: "", is_me: false }]);
+    routes["PUT /team/members/u9"] = () => [200, {}];
+    open("/team");
+    await screen.findByText("Ngozi Eze");
+    fireEvent.change(screen.getByLabelText("Role of Ngozi Eze"), { target: { value: "examiner" } });
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/team/members/u9")?.body).toEqual({ role: "examiner" }));
+  });
+
+  it("shows the approval queue and only offers approval to whoever's turn it is", async () => {
+    const STEPS = (can: boolean) => ({ steps: [{ step: 1, role: "examiner", name: "Plan examiner", current: true, done: null }, { step: 2, role: "director", name: "Director", current: false, done: null }],
+      waiting_for: "examiner", waiting_for_name: "Plan examiner", can_act: can });
+    routes["GET /approvals"] = ok([{ id: "i9", type: "instrument", kind: "transfer", kind_name: "Transfer", ref: "INS/2026/000009", by_name: "Tunde Officer", at: "2026-11-05T10:00:00Z",
+      parcel_pin: "KLA-000007", steps_total: 2, steps_done: 0, waiting_for: "examiner", waiting_for_name: "Plan examiner", can_act: true }]);
+    open("/approvals");
+    await screen.findByText("INS/2026/000009");
+    expect(screen.getByText("Your turn")).toBeTruthy();
+    cleanup();
+    routes["GET /instruments/i9"] = ok({ ...INS, approval: STEPS(false) });
+    open("/instruments/i9");
+    await screen.findByText(/Waiting for Plan examiner/);
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    cleanup();
+    routes["GET /instruments/i9"] = ok({ ...INS, approval: STEPS(true) });
+    open("/instruments/i9");
+    await screen.findByRole("button", { name: /Approve \(step 1 of 2\)/ });
+  });
+
+  it("sets the chain for a kind of change", async () => {
+    routes["GET /me"] = ok({ ...ME, can_manage_users: true });
+    routes["GET /settings"] = ok({ ...SETTINGS, workflows_allowed: true });
+    routes["GET /settings/chains"] = ok({ allowed: true, roles: [{ key: "examiner", name: "Plan examiner" }, { key: "director", name: "Director" }, { key: "surveyor_general", name: "Surveyor-General" }],
+      holders: { examiner: ["A"], director: ["B"], surveyor_general: ["C"] }, kinds: [{ kind: "transfer", name: "Transfer", chain: [], legacy_steps: 1 }] });
+    routes["PUT /settings/chains"] = (b) => [200, { allowed: true, roles: [], holders: {}, kinds: [{ kind: "transfer", name: "Transfer", chain: (b as { chains: { transfer: string[] } }).chains.transfer, legacy_steps: 1 }] }];
+    open("/settings");
+    fireEvent.click(await screen.findByLabelText("Transfer: Plan examiner"));
+    fireEvent.click(screen.getByLabelText("Transfer: Director"));
+    fireEvent.click(screen.getByRole("button", { name: "Save the chain" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/settings/chains")?.body).toEqual({ chains: { transfer: ["examiner", "director"] } }));
+  });
 });

@@ -12,7 +12,9 @@ import secrets
 
 from fastapi import Depends, Request, Response
 
+from . import roles
 from .config import settings
+from .db import get_conn
 from .errors import Problem
 from .geoestate_id import GeoEstateID, GeoEstateIDError
 
@@ -109,7 +111,9 @@ async def current_user(request: Request, response: Response) -> dict:
 
 def need(role: str = "viewer", write: bool = False):
     """A signed-in person with at least this role; `write` also needs a licence that allows changes."""
-    async def dep(user=Depends(current_user)) -> dict:
+    async def dep(user=Depends(current_user), conn=Depends(get_conn)) -> dict:
+        if user.get("org_id"):
+            await roles.apply(conn, user)                   # the person's role in the office
         if RANK[user["role"]] < RANK[role]:
             words = {"officer": "Only registrars and officers can do this.", "registrar": "Only registrars can do this."}
             raise Problem(403, words.get(role, "You cannot do this."), code="forbidden")
@@ -120,3 +124,10 @@ def need(role: str = "viewer", write: bool = False):
             raise Problem(403, "Open Land Registry from your organization's account.", code="no_org")
         return user
     return dep
+
+
+async def signed_in(user=Depends(current_user), conn=Depends(get_conn)) -> dict:
+    """Who is signed in, with their role in the office (what /me shows)."""
+    if user.get("org_id"):
+        await roles.apply(conn, user)
+    return user

@@ -1,4 +1,4 @@
-import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement } from "./types";
+import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement, RoleInfo, Member, Chains, QueueItem } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: Record<string, unknown>) { super(message); }
@@ -70,6 +70,12 @@ export const api = {
   publicLookup: (slug: string, q: string) => req<PublicResult>("GET", `/public/${encodeURIComponent(slug)}/lookup?q=${encodeURIComponent(q)}`),
   approveParcel: (id: string, note = "") => req<Parcel>("POST", `/parcels/${id}/approve`, { note }),
   rejectParcel: (id: string, note: string) => req<Parcel>("POST", `/parcels/${id}/reject`, { note }),
+  teamRoles: () => req<RoleInfo[]>("GET", "/team/roles"),
+  members: () => req<Member[]>("GET", "/team/members"),
+  setRole: (userId: string, role: string | null) => req<unknown>("PUT", `/team/members/${userId}`, { role }),
+  chains: () => req<Chains>("GET", "/settings/chains"),
+  saveChains: (chains: Record<string, string[]>) => req<Chains>("PUT", "/settings/chains", { chains }),
+  approvals: () => req<QueueItem[]>("GET", "/approvals"),
   workflow: () => req<Workflow>("GET", "/settings/workflow"),
   saveWorkflow: (steps: Partial<Workflow>) => req<Workflow>("PUT", "/settings/workflow", { steps }),
   control: (epsg: number) => req<Control>("GET", `/control?epsg=${epsg}`),
