@@ -26,6 +26,8 @@ import EnumSourcePage from "./pages/EnumSourcePage";
 import ChargePage from "./pages/ChargePage";
 import { NoticePage, ReceiptPage } from "./pages/ChargeDocPage";
 import FeesPage from "./pages/FeesPage";
+import PortalPage from "./pages/PortalPage";
+import SurveyorsPage from "./pages/SurveyorsPage";
 
 /** Land Registry has no sign-in page of its own: someone not signed in goes to Geohub and comes straight back. */
 /** The shared GeoEstate launch screen (public/geoestate-splash.js): say what is happening while the app starts, and when it is ready. */
@@ -37,6 +39,7 @@ export default function App() {
   const [stop, setStop] = useState<string | null>(null);
   const out = loc.pathname === "/signed-out";
   const open = loc.pathname.startsWith("/lookup/");          // the public lookup: no sign-in
+  const portal = loc.pathname === "/portal";                 // the surveyor portal: its own sign-in, no office
 
   const load = useCallback(async () => {
     splash?.step("Checking your GeoEstate ID", 40);
@@ -46,8 +49,8 @@ export default function App() {
       setStop(e instanceof Error ? e.message : "Land Registry could not open.");
     }
   }, []);
-  useEffect(() => { if (!out && !open) void load(); }, [load, out, open]);
-  useEffect(() => { if (me || stop || out || open) splash?.done(); }, [me, stop, out, open]);
+  useEffect(() => { if (!out && !open && !portal) void load(); }, [load, out, open, portal]);
+  useEffect(() => { if (me || stop || out || open || portal) splash?.done(); }, [me, stop, out, open, portal]);
   useEffect(() => {
     const gone = (e: Event) => {
       const why = (e as CustomEvent).detail;
@@ -57,6 +60,7 @@ export default function App() {
     return () => window.removeEventListener("land:signed-out", gone);
   }, []);
 
+  if (portal) return <PortalPage />;
   if (open) return <Routes><Route path="/lookup/:slug" element={<PublicLookupPage />} /></Routes>;
   if (out) return <SignedOutPage />;
   if (stop) return <SignedOutPage reason={stop} />;
@@ -88,6 +92,7 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage me={me} />} />
           <Route path="/settings/control" element={<ControlPage me={me} />} />
           <Route path="/team" element={<TeamPage me={me} />} />
+          <Route path="/surveyors" element={<SurveyorsPage me={me} />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="*" element={<div className="ge-card"><h1>Not found</h1><p><a href="/">Back to the register</a></p></div>} />
