@@ -3,7 +3,9 @@ from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, EmailStr, Field
+import re
+
+from pydantic import BaseModel, Field, field_validator
 
 from ..audit import audit
 from ..db import get_conn
@@ -21,10 +23,19 @@ LIST = ("SELECT s.id, s.name, s.email, s.surcon_no, s.firm, s.valid_until, s.sta
 
 class SurveyorIn(BaseModel):
     name: str = Field(min_length=2, max_length=160)
-    email: EmailStr
+    email: str = Field(max_length=200)
     surcon_no: str = Field("", max_length=60)
     firm: str = Field("", max_length=160)
     valid_until: date | None = None
+
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+            raise ValueError("Enter an email address like name@firm.ng")
+        return v
 
 
 class SurveyorPatch(BaseModel):
