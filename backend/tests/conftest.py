@@ -56,9 +56,9 @@ class FakeGeohub:
                             "limits": limits or {}},
                 "staff_role": staff}
 
-    def token(self, claims: dict, minutes: int = 15) -> str:
+    def token(self, claims: dict, minutes: int = 15, aud: str = "land") -> str:
         now = int(time.time())
-        return jwt.encode({**claims, "aud": "land", "iss": settings.geohub_url, "typ": "geoestate-id", "iat": now,
+        return jwt.encode({**claims, "aud": aud, "iss": settings.geohub_url, "typ": "geoestate-id", "iat": now,
                            "exp": now + minutes * 60}, KEY, algorithm="EdDSA", headers={"kid": KID})
 
     def tokens(self, claims: dict) -> dict:

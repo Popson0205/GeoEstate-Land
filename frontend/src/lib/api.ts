@@ -1,4 +1,4 @@
-import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement, RoleInfo, Member, Chains, QueueItem } from "./types";
+import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement, RoleInfo, Member, Chains, QueueItem, SurveyorList, PortalMe, PortalPlan, PortalCheck, PortalSubmission } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: Record<string, unknown>) { super(message); }
@@ -18,12 +18,13 @@ export async function req<T>(method: string, path: string, body?: unknown): Prom
   if (!res.ok) {
     let p: Record<string, unknown> = {};
     try { p = await res.json(); } catch { /* not JSON */ }
-    if (res.status === 401 && path !== "/me") window.dispatchEvent(new CustomEvent("land:signed-out", { detail: p.detail }));
+    if (res.status === 401 && path !== "/me" && !path.startsWith("/portal")) window.dispatchEvent(new CustomEvent("land:signed-out", { detail: p.detail }));
     throw new ApiError(res.status, String(p.detail ?? p.title ?? res.statusText), p.code as string | undefined, p);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
+export const portalSignInUrl = () => `${BASE}/portal/auth/sign-in`;
 export const signInUrl = (next = window.location.pathname + window.location.search) => `${BASE}/auth/sign-in?next=${encodeURIComponent(next)}`;
 const q = (o: Record<string, string | undefined>) => {
   const s = new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]);
@@ -75,6 +76,17 @@ export const api = {
   setRole: (userId: string, role: string | null) => req<unknown>("PUT", `/team/members/${userId}`, { role }),
   chains: () => req<Chains>("GET", "/settings/chains"),
   saveChains: (chains: Record<string, string[]>) => req<Chains>("PUT", "/settings/chains", { chains }),
+  surveyors: () => req<SurveyorList>("GET", "/surveyors"),
+  portalSwitch: (enabled: boolean) => req<SurveyorList>("PUT", "/surveyors/portal", { enabled }),
+  addSurveyor: (b: { name: string; email: string; surcon_no: string; firm: string; valid_until?: string }) => req<SurveyorList>("POST", "/surveyors", b),
+  changeSurveyor: (id: string, b: Record<string, unknown>) => req<SurveyorList>("PATCH", `/surveyors/${id}`, b),
+  removeSurveyor: (id: string) => req<SurveyorList>("DELETE", `/surveyors/${id}`),
+  portalMe: () => req<PortalMe>("GET", "/portal/me"),
+  portalDxf: (org: string, filename: string, content: string) => req<DxfRead>("POST", `/portal/offices/${org}/dxf`, { filename, content }),
+  portalCheck: (org: string, b: PortalPlan) => req<PortalCheck>("POST", `/portal/offices/${org}/check`, b),
+  portalSubmit: (org: string, b: PortalPlan) => req<PortalSubmission>("POST", `/portal/offices/${org}/submissions`, b),
+  portalSubmissions: () => req<PortalSubmission[]>("GET", "/portal/submissions"),
+  portalSignOut: () => req<void>("POST", "/portal/auth/sign-out"),
   approvals: () => req<QueueItem[]>("GET", "/approvals"),
   workflow: () => req<Workflow>("GET", "/settings/workflow"),
   saveWorkflow: (steps: Partial<Workflow>) => req<Workflow>("PUT", "/settings/workflow", { steps }),

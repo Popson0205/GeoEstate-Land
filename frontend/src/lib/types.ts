@@ -132,3 +132,14 @@ export interface ChainStep { step: number; role: string; name: string; current: 
 export interface Approval { steps: ChainStep[]; waiting_for: string | null; waiting_for_name: string | null; can_act: boolean }
 export interface QueueItem { id: string; type: "parcel" | "instrument"; kind: string; kind_name: string; ref: string; by_name: string; at: string; parcel_pin?: string;
   parcel_id?: string; locality?: string; steps_total: number; steps_done: number | null; waiting_for: string | null; waiting_for_name: string; can_act: boolean }
+
+export interface Surveyor { id: string; name: string; email: string; surcon_no: string; firm: string; valid_until: string | null; status: "active" | "suspended";
+  added_by_name: string; created_at: string; submissions: number; last_submitted: string | null }
+export interface SurveyorList { enabled: boolean; portal_url: string; surveyors: Surveyor[] }
+export interface PortalOffice { org_id: string; name: string; surcon_no: string; firm: string; valid_until: string | null }
+export interface PortalMe { id: string; name: string; email: string; offices: PortalOffice[] }
+export interface PortalPlan { points: { x: number; y: number; beacon: string }[]; epsg?: number; plan_area_sqm?: number; survey_plan_no: string; survey_date?: string;
+  client_name: string; locality: string; address: string; land_use: string; notes: string; filename: string }
+export interface PortalCheck { ok: boolean; problems: string[]; warnings: string[]; area_sqm: number; perimeter_m: number }
+export interface PortalSubmission { id: string; office: string; org_id: string; plan_no: string; client_name: string; sent_at: string; status: "pending" | "active" | "rejected" | "retired";
+  status_name: string; waiting_for: string | null; area_sqm: number | null; locality: string; pin: string | null; reason: string | null; decided_by: string | null; decided_at: string | null }

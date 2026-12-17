@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     geohub_api: str = "http://localhost:8000"  # Geohub's API (…/api in production)
     id_client: str = "land"
     id_secret: str = ""
+    # The surveyor portal: outside licensed surveyors sign in with their own GeoEstate ID (a portal client in Geohub's ID_CLIENTS).
+    id_portal_client: str = "land-portal"
+    id_portal_secret: str = ""
     cookie_secure: bool | None = None          # default: secure when APP_URL is https
 
     # Other GeoEstate products (LandCheck) ask about title status with this key; the same value is set in each.

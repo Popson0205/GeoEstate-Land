@@ -420,4 +420,36 @@ describe("Land Registry", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save the chain" }));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/settings/chains")?.body).toEqual({ chains: { transfer: ["examiner", "director"] } }));
   });
+
+  it("lets a registrar open the portal and accept a surveyor", async () => {
+    const list = { enabled: false, portal_url: "https://land.example/portal", surveyors: [] as unknown[] };
+    routes["GET /surveyors"] = () => [200, list];
+    routes["PUT /surveyors/portal"] = (b) => [200, { ...list, enabled: (b as { enabled: boolean }).enabled }];
+    routes["POST /surveyors"] = (b) => [201, { ...list, surveyors: [{ id: "s1", ...(b as object), status: "active", submissions: 0, last_submitted: null, added_by_name: "A", created_at: "2026-12-01T00:00:00Z" }] }];
+    open("/surveyors");
+    fireEvent.click(await screen.findByLabelText(/Accept plans from surveyors/));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/surveyors/portal")?.body).toEqual({ enabled: true }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Tunde Ojo" } });
+    fireEvent.change(screen.getByLabelText(/Email they sign in with/), { target: { value: "tunde@survey.ng" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add surveyor" }));
+    await screen.findByText("Tunde Ojo");
+  });
+
+  it("shows a surveyor their offices and where each plan stands", async () => {
+    routes["GET /portal/me"] = ok({ id: "u1", name: "Tunde Ojo", email: "t@s.ng", offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null }] });
+    routes["GET /portal/submissions"] = ok([{ id: "x1", office: "Lagos Lands Bureau", org_id: "o1", plan_no: "LA/2026/101", client_name: "", sent_at: "2026-12-01T10:00:00Z", status: "rejected",
+      status_name: "Returned to you", waiting_for: null, area_sqm: 1600, locality: "Ikeja", pin: null, reason: "Beacon PB 3 does not match", decided_by: "Ade", decided_at: "2026-12-02T10:00:00Z" }]);
+    open("/portal");
+    await screen.findByText(/To/);
+    await screen.findByText("Returned to you");
+    expect(screen.getByText(/Beacon PB 3 does not match/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Approvals/ })).toBeNull();      // no office navigation in the portal
+  });
+
+  it("asks a surveyor who is not signed in to sign in, with no office needed", async () => {
+    routes["GET /portal/me"] = () => [401, { detail: "Sign in to continue.", code: "unauthenticated" }];
+    open("/portal");
+    const a = await screen.findByRole("link", { name: /Sign in with GeoEstate ID/ });
+    expect(a.getAttribute("href")).toContain("/portal/auth/sign-in");
+  });
 });
