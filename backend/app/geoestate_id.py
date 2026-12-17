@@ -82,6 +82,18 @@ class GeoEstateID:
     def refresh(self, refresh_token: str) -> dict:
         return self._post("token", {"grant_type": "refresh_token", "refresh_token": refresh_token})
 
+    def invite(self, to: str, name: str, office: str, invited_by: str) -> dict:
+        """Ask Geohub to email a person an invitation to this app's portal (fixed wording). Returns {"sent": bool, "link": str}."""
+        r = self._http.post(f"{self.api}/id/invite", json={"client_id": self.client_id, "client_secret": self.client_secret or "", "to": to, "name": name,
+                                                          "office": office, "invited_by": invited_by})
+        if r.status_code >= 400:
+            try:
+                p = r.json()
+            except ValueError:
+                p = {}
+            raise GeoEstateIDError(p.get("detail") or f"Geohub answered {r.status_code}", r.status_code, p.get("code", "error"))
+        return r.json()
+
     def sign_out(self, refresh_token: str) -> None:
         self._post("revoke", {"token": refresh_token})
 

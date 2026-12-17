@@ -119,7 +119,7 @@ Licensed surveyors outside the office send survey plans at `/portal`. They sign 
 have listed their email (Surveyors page: name, SURCON number, accepted-until date, suspend or restore) and opened the portal accept them. The surveyor uploads the DXF
 drawing, picks the boundary, adds the plan number and details, checks it against the office's rules (closure, area, overlap), and sends it. It arrives as a pending
 parcel lodged by the surveyor and goes through the office's approval (the plan examiner first when a chain is set); the surveyor sees where it stands and the reason
-if it is returned. Surveyors never read the register, and a portal sign-in opens nothing in the office app.
+if it is returned. Adding a surveyor emails them an invitation (sent by Geohub, in fixed wording, with a link to the portal and to create a free GeoEstate ID with the same email); it can be sent again from the list. Surveyors never read the register, and a portal sign-in opens nothing in the office app.
 
 Set-up (once): in Geohub's `ID_CLIENTS` add `{"id":"land-portal","product":"land","portal":true,"redirect_uris":["https://<land address>/api/portal/auth/callback"],"secret":"<32+ characters>"}`,
 and give Land Registry `ID_PORTAL_CLIENT=land-portal` (the default) and `ID_PORTAL_SECRET=<the same secret>`. Needs the Geohub portal-client change.

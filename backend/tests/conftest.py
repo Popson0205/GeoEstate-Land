@@ -45,6 +45,8 @@ class FakeGeohub:
         self.no_product_on_refresh = False
         self.projects: list[dict] = []           # /id/data: the field data the person can open
         self.features: dict[str, dict] = {}
+        self.invites: list[dict] = []
+        self.mail_off = False
 
     def claims(self, role="owner", org="Lagos Lands Bureau", org_id=None, status="active", features=None, limits=None, staff=None,
                name="Ade Registrar"):
@@ -103,6 +105,12 @@ class FakeGeohub:
                                and (not q.get("status") or f["status"] == q["status"])), key=lambda f: f["seq"])
                 lim = int(q.get("limit", 200))
                 return httpx.Response(200, json={"features": rows[:lim], "next": rows[lim - 1]["seq"] if len(rows) > lim else None})
+        if path == "/id/invite":
+            b = json.loads(req.content)
+            self.invites.append(b)
+            if b.get("client_secret") != settings.id_secret:
+                return httpx.Response(401, json={"detail": "The app's secret is not right.", "code": "invalid_client"})
+            return httpx.Response(200, json={"sent": not self.mail_off, "link": f"{settings.app_url}/portal"})
         if path == "/id/revoke":
             return httpx.Response(200, json={"revoked": True})
         if path == "/id/apps":
