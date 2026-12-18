@@ -4,25 +4,28 @@ They sign in with their own GeoEstate ID (a portal client in Geohub), which need
 do is decided here, from the office's list of surveyors: they send plans to offices that listed their email, see only their
 own submissions, and never read the register. A submission arrives as a pending parcel, lodged by the surveyor, and goes
 through the office's approval (the plan examiner first, when a chain is set)."""
+import base64
+import binascii
 import secrets
 from datetime import date
+from typing import Literal
 from urllib.parse import quote
 from uuid import UUID
 
 import anyio
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .. import chain as chains
-from .. import dxf
+from .. import geodesy, plans
 from ..audit import audit
 from ..config import settings
 from ..db import get_conn
 from ..errors import Problem
 from ..geoestate_id import GeoEstateID, GeoEstateIDError
 from . import parcels
-from .parcels import CaptureIn, Point, check, insert_parcel, org_settings
+from .parcels import CaptureIn, Leg, Point, Start, check, insert_parcel, org_settings
 
 router = APIRouter(tags=["surveyor portal"])
 
@@ -141,22 +144,50 @@ async def me(who=Depends(surveyor_login), conn=Depends(get_conn)):
 
 
 # ---- sending a plan ----
-class DxfIn(BaseModel):
+class PlanFileIn(BaseModel):
     filename: str = Field("", max_length=200)
-    content: str = Field(max_length=15_000_000)
+    content: str = Field("", max_length=15_000_000, description="A text file (DXF, GeoJSON, KML, CSV) as text")
+    content_b64: str = Field("", max_length=21_000_000, description="Any plan file, base64 (DWG and zipped shapefiles must come this way)")
 
 
-@router.post("/portal/offices/{org_id}/dxf", summary="Read the closed boundaries out of a DXF drawing (nothing is saved)")
-async def read_dxf(org_id: UUID, body: DxfIn, who=Depends(surveyor_login), conn=Depends(get_conn)):
+MAX_PLAN = 15_000_000
+
+
+async def _read_plan(org_id: UUID, body: PlanFileIn, who: dict, conn) -> dict:
     await office(conn, who, org_id)
-    out = await anyio.to_thread.run_sync(dxf.read, body.content)
+    try:
+        raw = base64.b64decode(body.content_b64, validate=False) if body.content_b64 else body.content.encode("utf-8")
+    except (binascii.Error, ValueError):
+        raise Problem(422, "The file could not be read. Choose it again.", code="bad_plan") from None
+    if len(raw) > MAX_PLAN:
+        raise Problem(422, "That file is too large (over 15 MB). Send only the parcel boundary.", code="bad_plan")
+    out = await anyio.to_thread.run_sync(plans.read, body.filename or "plan.dxf", raw)
     if not out["shapes"]:
-        raise Problem(422, "No closed boundaries were found in this drawing. Parcels must be closed polylines.", code="no_shapes")
+        raise Problem(422, "No closed boundary was found in this file. A parcel must be a closed polyline or a polygon, "
+                           "or send a list of beacon coordinates.", code="no_shapes")
     return {"filename": body.filename, **out}
 
 
+@router.post("/portal/offices/{org_id}/plan", summary="Read the boundaries out of a plan file: DXF, DWG, shapefile, GeoJSON, KML or CSV (nothing is saved)")
+async def read_plan(org_id: UUID, body: PlanFileIn, who=Depends(surveyor_login), conn=Depends(get_conn)):
+    return await _read_plan(org_id, body, who, conn)
+
+
+@router.post("/portal/offices/{org_id}/dxf", summary="Same as /plan (kept for the first portal screen)")
+async def read_dxf(org_id: UUID, body: PlanFileIn, who=Depends(surveyor_login), conn=Depends(get_conn)):
+    return await _read_plan(org_id, body, who, conn)
+
+
+@router.get("/portal/grids", summary="The survey grids a plan can be on")
+async def grids(who=Depends(surveyor_login)):
+    return [{"epsg": k, "name": v} for k, v in geodesy.GRIDS.items()]
+
+
 class SubmitIn(BaseModel):
-    points: list[Point] = Field(min_length=3, max_length=500)
+    method: Literal["traverse", "coordinates"] = "coordinates"
+    points: list[Point] = Field(default_factory=list, max_length=500)
+    start: Start | None = None
+    legs: list[Leg] = Field(default_factory=list, max_length=200)
     epsg: int | None = None
     plan_area_sqm: float | None = Field(None, gt=0, lt=1e9)
     survey_plan_no: str = Field(min_length=1, max_length=80)
@@ -168,9 +199,17 @@ class SubmitIn(BaseModel):
     notes: str = Field("", max_length=4000)
     filename: str = Field("", max_length=200)
 
+    @model_validator(mode="after")
+    def _enough(self):
+        if self.method == "coordinates" and len(self.points) < 3:
+            raise ValueError("A boundary needs at least 3 beacons.")
+        if self.method == "traverse" and (self.start is None or len(self.legs) < 3):
+            raise ValueError("A traverse needs a starting point and at least 3 legs.")
+        return self
+
 
 def _capture(b: SubmitIn) -> CaptureIn:
-    return CaptureIn(method="coordinates", epsg=b.epsg, points=b.points, plan_area_sqm=b.plan_area_sqm)
+    return CaptureIn(method=b.method, epsg=b.epsg, points=b.points, start=b.start, legs=b.legs, plan_area_sqm=b.plan_area_sqm)
 
 
 @router.post("/portal/offices/{org_id}/check", summary="Check a boundary against the office's rules before sending (nothing is saved)")
@@ -180,7 +219,7 @@ async def check_plan(org_id: UUID, body: SubmitIn, who=Depends(surveyor_login), 
     c = await check(conn, office_user(who, o, await cur.fetchone()), _capture(body))
     # what the surveyor needs: does it close, what area, does it clash with registered land. Not the neighbours' details.
     return {"ok": c["ok"], "problems": c["problems"], "warnings": c["warnings"], "area_sqm": c["area_sqm"], "perimeter_m": c["perimeter_m"],
-            "closure": c["closure"], "epsg": c["epsg"], "geometry": c["geometry"]}
+            "closure": c["closure"], "epsg": c["epsg"], "geometry": c["geometry"], "beacons": c["beacons"]}
 
 
 @router.post("/portal/offices/{org_id}/submissions", status_code=201, summary="Send a survey plan to the office for examination")
