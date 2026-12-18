@@ -116,10 +116,14 @@ chain keeps the plain count of registrars.
 ## Surveyor portal
 
 Licensed surveyors outside the office send survey plans at `/portal`. They sign in with their own GeoEstate ID (no office, licence or seat), and only offices that
-have listed their email (Surveyors page: name, SURCON number, accepted-until date, suspend or restore) and opened the portal accept them. The surveyor uploads the DXF
-drawing, picks the boundary, adds the plan number and details, checks it against the office's rules (closure, area, overlap), and sends it. It arrives as a pending
+have listed their email (Surveyors page: name, SURCON number, accepted-until date, suspend or restore) and opened the portal accept them. The surveyor opens the plan from a file or types it in, then picks the boundary, adds the plan number and details, checks it against the office's rules (closure, area, overlap), and sends it. It arrives as a pending
 parcel lodged by the surveyor and goes through the office's approval (the plan examiner first when a chain is set); the surveyor sees where it stands and the reason
 if it is returned. Adding a surveyor emails them an invitation (sent by Geohub, in fixed wording, with a link to the portal and to create a free GeoEstate ID with the same email); it can be sent again from the list. Surveyors never read the register, and a portal sign-in opens nothing in the office app.
+
+Plan formats: DXF, DWG, a zipped shapefile (.zip, with its .prj when it has one), GeoJSON, KML, or a CSV list of beacons (`beacon, easting, northing`). The file fills the
+beacon table, which the surveyor can correct, so every format ends in the same check. The surveyor can also type the plan: beacon coordinates, or bearings and distances
+from a starting point (the same entry as New parcel), and the checked boundary is plotted before it is sent. GeoJSON, KML and shapefiles in longitude/latitude set the grid to WGS 84.
+DWG is read by LibreDWG's `dwg2dxf`, which the Docker image builds (its own stage, allowed to fail: without it the portal asks for DXF). Files that are not DXF are sent to the API as base64.
 
 Set-up (once): in Geohub's `ID_CLIENTS` add `{"id":"land-portal","product":"land","portal":true,"redirect_uris":["https://<land address>/api/portal/auth/callback"],"secret":"<32+ characters>"}`,
 and give Land Registry `ID_PORTAL_CLIENT=land-portal` (the default) and `ID_PORTAL_SECRET=<the same secret>`. Needs the Geohub portal-client change.

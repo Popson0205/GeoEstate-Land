@@ -78,7 +78,7 @@ export interface ControlPoint { id: string; epsg: number; name: string; plan_e: 
 export interface Fit extends Partial<Correction> { method: string; method_name: string; error?: string; residuals?: { name: string; de: number; dn: number; d: number }[] }
 export interface Control { epsg: number; grid_name: string; method: string; points: ControlPoint[]; fits: Record<string, Fit> }
 export interface DxfShape { index: number; layer: string; label: string; area_plan: number; points: { x: number; y: number; beacon: string }[] }
-export interface DxfRead { filename: string; shapes: DxfShape[]; layers: string[]; texts: number }
+export interface DxfRead { filename: string; shapes: DxfShape[]; layers: string[]; texts: number; epsg?: number | null }
 
 export interface GeohubField { id: string; label: string; type: string; choices?: string[] }
 export interface GeohubForm { id: string; name: string; geometry_type: string; version: number; features: number; approved: number; fields: GeohubField[];
@@ -138,8 +138,10 @@ export interface Surveyor { id: string; name: string; email: string; surcon_no: 
 export interface SurveyorList { enabled: boolean; portal_url: string; surveyors: Surveyor[]; invitation?: { sent: boolean; why: string | null } | null }
 export interface PortalOffice { org_id: string; name: string; surcon_no: string; firm: string; valid_until: string | null }
 export interface PortalMe { id: string; name: string; email: string; offices: PortalOffice[] }
-export interface PortalPlan { points: { x: number; y: number; beacon: string }[]; epsg?: number; plan_area_sqm?: number; survey_plan_no: string; survey_date?: string;
+export interface PortalPlan { method: "traverse" | "coordinates"; points?: { x: number; y: number; beacon: string }[];
+  start?: { easting: number; northing: number; beacon: string }; legs?: { beacon: string; bearing: string; distance_m: number }[]; epsg?: number; plan_area_sqm?: number; survey_plan_no: string; survey_date?: string;
   client_name: string; locality: string; address: string; land_use: string; notes: string; filename: string }
-export interface PortalCheck { ok: boolean; problems: string[]; warnings: string[]; area_sqm: number; perimeter_m: number }
+export interface PortalCheck { ok: boolean; problems: string[]; warnings: string[]; area_sqm: number; perimeter_m: number; beacons: Beacon[];
+  closure: Check["closure"]; epsg: number }
 export interface PortalSubmission { id: string; office: string; org_id: string; plan_no: string; client_name: string; sent_at: string; status: "pending" | "active" | "rejected" | "retired";
   status_name: string; waiting_for: string | null; area_sqm: number | null; locality: string; pin: string | null; reason: string | null; decided_by: string | null; decided_at: string | null }

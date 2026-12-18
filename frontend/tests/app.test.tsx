@@ -448,6 +448,60 @@ describe("Land Registry", () => {
     expect(screen.queryByRole("link", { name: /Approvals/ })).toBeNull();      // no office navigation in the portal
   });
 
+  const PORTAL_ME = { id: "u1", name: "Tunde Ojo", email: "t@s.ng", offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null }] };
+  const PCHECK = { ok: true, problems: [], warnings: [], area_sqm: 1600, perimeter_m: 160, epsg: 26332, closure: null, geometry: { type: "Polygon", coordinates: [] },
+    beacons: [1, 2, 3, 4].map((n) => ({ seq: n, name: `B${n}`, easting: 341000 + n, northing: 993000 + n, lon: 3.3, lat: 6.6 })) };
+
+  it("lets a surveyor type the beacon coordinates, see them plotted, and send them", async () => {
+    routes["GET /portal/me"] = ok(PORTAL_ME); routes["GET /portal/submissions"] = ok([]);
+    routes["GET /portal/grids"] = ok([{ epsg: 26332, name: "Minna / UTM zone 32N" }, { epsg: 4326, name: "WGS 84" }]);
+    routes["POST /portal/offices/o1/check"] = ok(PCHECK);
+    routes["POST /portal/offices/o1/submissions"] = () => [201, { id: "x2", office: "Lagos Lands Bureau", org_id: "o1", plan_no: "P1", client_name: "", sent_at: "2026-12-18T10:00:00Z", status: "pending",
+      status_name: "Waiting for the office", waiting_for: "the plan examiner", area_sqm: 1600, locality: "", pin: null, reason: null, decided_by: null, decided_at: null }];
+    open("/portal");
+    await screen.findByText(/Send a survey plan/);
+    [["B1", "341000", "993000"], ["B2", "341040", "993000"], ["B3", "341040", "993040"]].forEach((r, i) => {
+      type(`Beacon ${i + 1}`, r[0]); type(`Easting ${i + 1}`, r[1]); type(`Northing ${i + 1}`, r[2]);
+    });
+    type("Survey plan number", "LA/2026/9");
+    fireEvent.click(screen.getByRole("button", { name: /Check and plot the boundary/ }));
+    await screen.findByText(/The boundary is acceptable/);
+    expect(calls.find((c) => c.path === "/portal/offices/o1/check")?.body).toMatchObject({ method: "coordinates", points: [{ beacon: "B1", x: 341000, y: 993000 }, { x: 341040 }, { y: 993040 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Send to the office" }));
+    await screen.findByText("Sent to the office");
+    expect(calls.find((c) => c.path === "/portal/offices/o1/submissions")?.body).toMatchObject({ method: "coordinates", survey_plan_no: "LA/2026/9" });
+  });
+
+  it("lets a surveyor type bearings and distances and sends them as a traverse", async () => {
+    routes["GET /portal/me"] = ok(PORTAL_ME); routes["GET /portal/submissions"] = ok([]); routes["GET /portal/grids"] = ok([{ epsg: 26332, name: "Minna / UTM zone 32N" }]);
+    routes["POST /portal/offices/o1/check"] = ok(PCHECK);
+    open("/portal");
+    await screen.findByText(/Send a survey plan/);
+    fireEvent.click(screen.getByRole("button", { name: "Bearings and distances" }));
+    type("Easting (m)", "341100"); type("Northing (m)", "993100");
+    [["B2", "90", "0", "0", "40"], ["B3", "180", "0", "0", "40"], ["B4", "270", "0", "0", "40"]].forEach((r, i) => {
+      ["To beacon", "Degrees", "Minutes", "Seconds", "Distance"].forEach((h, j) => type(`${h} ${i + 1}`, r[j]));
+    });
+    type("Survey plan number", "LA/2026/10");
+    fireEvent.click(screen.getByRole("button", { name: /Check and plot the boundary/ }));
+    await screen.findByText(/The boundary is acceptable/);
+    expect(calls.find((c) => c.path === "/portal/offices/o1/check")?.body).toMatchObject({
+      method: "traverse", start: { easting: 341100, northing: 993100 }, legs: [{ beacon: "B2", bearing: `90°0'0"`, distance_m: 40 }, {}, {}] });
+  });
+
+  it("opens a plan file of any kind and puts its beacons in the table", async () => {
+    routes["GET /portal/me"] = ok(PORTAL_ME); routes["GET /portal/submissions"] = ok([]); routes["GET /portal/grids"] = ok([{ epsg: 26332, name: "Minna / UTM zone 32N" }, { epsg: 4326, name: "WGS 84" }]);
+    routes["POST /portal/offices/o1/plan"] = ok({ filename: "plot7.dwg", layers: [], texts: 0, epsg: null, shapes: [{ index: 0, layer: "", label: "7", area_plan: 1600,
+      points: [{ x: 341000, y: 993000, beacon: "PB1" }, { x: 341040, y: 993000, beacon: "PB2" }, { x: 341040, y: 993040, beacon: "PB3" }] }] });
+    open("/portal");
+    await screen.findByText(/Send a survey plan/);
+    fireEvent.change(screen.getByLabelText("Plan file"), { target: { files: [new File(["AC1032"], "plot7.dwg")] } });
+    await waitFor(() => expect((screen.getByLabelText("Beacon 1") as HTMLInputElement).value).toBe("PB1"));
+    expect((screen.getByLabelText("Northing 3") as HTMLInputElement).value).toBe("993040");
+    const sent = calls.find((c) => c.path === "/portal/offices/o1/plan")?.body as { filename: string; content_b64: string };
+    expect(sent.filename).toBe("plot7.dwg"); expect(atob(sent.content_b64)).toBe("AC1032");        // binary files go as base64
+  });
+
   it("asks a surveyor who is not signed in to sign in, with no office needed", async () => {
     routes["GET /portal/me"] = () => [401, { detail: "Sign in to continue.", code: "unauthenticated" }];
     open("/portal");
