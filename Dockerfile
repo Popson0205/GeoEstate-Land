@@ -14,12 +14,16 @@ RUN npm run build
 # Built on its own and allowed to fail: if it does not build, the app still builds and asks surveyors for DXF instead.
 FROM python:3.12-slim AS dwg
 RUN mkdir -p /opt/dwg/bin
+# Only the library and the one program are built (not the examples, tests or the other tools), one job at a time and then
+# stripped: the full build needs more memory than a small server has, and takes much longer.
 RUN (apt-get update && apt-get install -y --no-install-recommends build-essential curl xz-utils ca-certificates \
  && curl -fsSL -o /tmp/l.tar.xz https://github.com/LibreDWG/libredwg/releases/download/0.13.3/libredwg-0.13.3.tar.xz \
  && echo "83f1f6e78a744777a481ff4520e4cef3f8ac4b2c1c25671077ca12fe81e8816e  /tmp/l.tar.xz" | sha256sum -c - \
  && tar -xJf /tmp/l.tar.xz -C /tmp && cd /tmp/libredwg-0.13.3 \
- && ./configure --disable-shared --enable-static --disable-bindings --disable-python --disable-docs --disable-werror --prefix=/opt/dwg \
- && make -j2 && make install) > /tmp/dwg-build.log 2>&1 || (echo "DWG support was not built:"; tail -5 /tmp/dwg-build.log)
+ && ./configure --disable-shared --enable-static --disable-bindings --disable-python --disable-werror \
+ && make -C src -j1 && make -C programs -j1 dwg2dxf \
+ && install -s -m 755 programs/dwg2dxf /opt/dwg/bin/dwg2dxf && /opt/dwg/bin/dwg2dxf --version) > /tmp/dwg-build.log 2>&1 \
+ || (echo "DWG support was not built:"; tail -15 /tmp/dwg-build.log)
 
 # ---- 3. the API, serving the built web app ----
 FROM python:3.12-slim
