@@ -4,7 +4,7 @@ import io
 import math
 
 import ezdxf
-from ezdxf.lldxf.const import DXFError
+from ezdxf.lldxf.const import DXFError, DXFStructureError
 from shapely.geometry import Point, Polygon
 
 from .errors import Problem
@@ -26,14 +26,45 @@ def _texts(msp) -> list[tuple[str, float, float]]:
     return out
 
 
+def repair(text: str) -> str:
+    """A DXF is lines in pairs: a group code (a number), then its value. Some converters (LibreDWG on a DWG with multi-line labels) write a
+    line break inside a value, which shifts every pair after it and makes the file unreadable. A line where a code should be but is not
+    a number belongs to the value before it, so it is joined onto that value and the pairs line up again."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        code = lines[i].strip()
+        if not code and i == len(lines) - 1:
+            break
+        if code.lstrip("-").isdigit():
+            out.append(code)
+            out.append(lines[i + 1] if i + 1 < len(lines) else "")
+            i += 2
+        elif len(out) >= 2:
+            out[-1] = (out[-1] + " " + lines[i].strip()).strip()        # a continuation of the previous value
+            i += 1
+        else:
+            i += 1
+    return "\n".join(out) + "\n"
+
+
+def _load(content: str | bytes):
+    if isinstance(content, bytes):
+        if content[:22] == b"AutoCAD Binary DXF\r\n\x1a\x00":
+            return ezdxf.read(io.BytesIO(content))
+        content = content.decode("utf-8", "replace")
+    try:
+        return ezdxf.read(io.StringIO(content))
+    except DXFStructureError:
+        return ezdxf.read(io.StringIO(repair(content)))         # once: a file that is broken another way fails here with its own message
+
+
 def read(content: str | bytes) -> dict:
     """The closed shapes in the drawing, each with its vertices, the nearest label to each vertex (a beacon number, within
     3 m) and the label inside it (the plot number)."""
     try:
-        if isinstance(content, bytes):
-            doc = ezdxf.read(io.BytesIO(content)) if content[:22] == b"AutoCAD Binary DXF\r\n\x1a\x00" else ezdxf.read(io.StringIO(content.decode("utf-8", "replace")))
-        else:
-            doc = ezdxf.read(io.StringIO(content))
+        doc = _load(content)
     except (DXFError, ValueError, UnicodeError, IndexError) as e:
         raise Problem(422, f"This is not a DXF file Land Registry can read ({str(e)[:120]}). Save it from the CAD program as DXF (R12 or later).",
                       code="bad_dxf")

@@ -172,16 +172,18 @@ export default function PortalPage() {
             <textarea id="ppaste" rows={4} value={paste} onChange={(e) => setPaste(e.target.value)}
               placeholder={method === "traverse" ? "B2\t90°00'00\"\t30.000\nB3\t180 00 00\t20.000" : "B1\t512340.12\t998765.43\nB2\t512370.12\t998765.43"} />
             <button type="button" className="ge-btn ge-btn-sm" onClick={usePaste}>Use these rows</button></details>
-          <form onSubmit={check}>
+          <form onSubmit={check} className="form-grid" style={{ marginTop: 14 }}>
             <label className="ge-field">Survey plan number<input required value={f.survey_plan_no} onChange={(e) => setF({ ...f, survey_plan_no: e.target.value })} /></label>
             <label className="ge-field">Prepared for<input value={f.client_name} onChange={(e) => setF({ ...f, client_name: e.target.value })} /></label>
             <label className="ge-field">Locality<input value={f.locality} onChange={(e) => setF({ ...f, locality: e.target.value })} /></label>
             <label className="ge-field">Address<input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
             <label className="ge-field">Land use<input value={f.land_use} onChange={(e) => setF({ ...f, land_use: e.target.value })} /></label>
             <label className="ge-field">Date of survey<input type="date" value={f.survey_date} onChange={(e) => setF({ ...f, survey_date: e.target.value })} /></label>
-            <label className="ge-field">Notes for the examiner<textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
-            <button className="ge-btn" type="submit" disabled={busy === "check"}>Check and plot the boundary</button>
-            {typeof ready === "string" && <span className="ge-muted ge-small" style={{ marginLeft: 8 }}>{ready}</span>}
+            <label className="ge-field wide">Notes for the examiner<textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
+            <div className="wide">
+              <button className="ge-btn" type="submit" disabled={busy === "check"}>Check and plot the boundary</button>
+              {typeof ready === "string" && <span className="ge-muted ge-small" style={{ marginLeft: 8 }}>{ready}</span>}
+            </div>
           </form>
           {chk && <>
             {!fresh && <p className="ge-small ge-muted">The plan has changed since this check. Check it again before sending.</p>}

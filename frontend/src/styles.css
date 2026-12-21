@@ -125,6 +125,7 @@ input.share { width: 90px; min-height: 34px; padding: 4px 8px; border: 1px solid
 .extract .foot { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--ge-line); font-size: 12px; color: var(--ge-muted); }
 .lookup { max-width: 620px; margin: 6vh auto; }
 .lookup form { display: flex; gap: 8px; } .lookup form input { flex: 1; font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid #c9d1de; border-radius: 8px; }
+.lookup form.form-grid { display: grid; }   /* the portal's plan form sits in this narrow wrapper but is a grid of fields, not one row */
 @media print {
   .ge-bar, .ge-notice, .no-print, .toasts { display: none !important; }
   .ge-page { background: #fff; } .ge-main { padding: 0; max-width: none; } .extract { border: 0; padding: 0; }

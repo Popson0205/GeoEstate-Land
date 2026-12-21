@@ -141,3 +141,20 @@ def test_portal_reads_any_plan_and_takes_typed_traverse_and_coordinates(client, 
     # too few legs or beacons is refused plainly
     assert sv.post(f"/portal/offices/{org}/check", json={**trav, "legs": legs[:2]}).status_code == 422
     assert sv.post(f"/portal/offices/{org}/check", json={"method": "coordinates", "points": [], "epsg": 26332, "survey_plan_no": "x"}).status_code == 422
+
+
+def test_a_dxf_with_a_line_break_inside_a_label_is_repaired():
+    """LibreDWG writes multi-line labels (road names on a plan) with a raw line break, which shifts every line after it."""
+    import ezdxf
+    doc = ezdxf.new("R2010")
+    m = doc.modelspace()
+    m.add_lwpolyline(SQ, close=True)
+    m.add_mtext("URE / ILESHA EXPRESS WAY").set_location((341005, 993005))
+    buf = io.StringIO(); doc.write(buf)
+    bad = buf.getvalue().replace("URE / ILESHA EXPRESS WAY", "URE / ILESHA EXPRESS WAY,\\fTimes New Roman|b0|i0|c186|p18;\n\\fTimes New Roman|b0|i0|c0|p18;ILARA-MOKI")
+    with pytest.raises(Exception):
+        ezdxf.read(io.StringIO(bad))                      # the file really is unreadable as it stands
+    out = plans.read("p.dxf", bad.encode())
+    assert len(out["shapes"]) == 1 and abs(out["shapes"][0]["area_plan"] - 1600) < 1
+    good = buf.getvalue()
+    assert plans.read("p.dxf", good.encode())["shapes"][0]["area_plan"] == out["shapes"][0]["area_plan"]   # a clean file is not touched
