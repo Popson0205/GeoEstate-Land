@@ -7,11 +7,12 @@ from psycopg.types.json import Jsonb
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
 from .. import geodesy
 from .. import chain as chains
+from .. import seals
 from ..audit import audit
 from ..db import get_conn
 from ..errors import Problem
@@ -118,6 +119,7 @@ class ParcelIn(CaptureIn):
     notes: str = Field("", max_length=4000)
     survey_plan_no: str = Field("", max_length=80)
     surveyor: str = Field("", max_length=160)
+    surveyor_id: UUID | None = Field(None, description="The listed surveyor who made the plan: their verified seal is printed on the extract")
     survey_date: date | None = None
 
 
@@ -241,7 +243,7 @@ async def check_parcel(body: CaptureIn, user=Depends(need("officer")), conn=Depe
 
 
 PARCEL_SQL = ("SELECT p.id, p.pin, p.status, p.decided_by_name, p.decided_at, p.decision_note, p.correction, p.area_sqm, p.perimeter_m, p.land_use, p.address, p.locality, p.notes, p.method, "
-              "  p.source_epsg, p.closure_error_m, p.closure_ratio, p.closed_to_start, p.survey_plan_no, p.surveyor, p.survey_date, p.retired_reason, "
+              "  p.source_epsg, p.closure_error_m, p.closure_ratio, p.closed_to_start, p.survey_plan_no, p.surveyor, p.surveyor_id, p.survey_date, p.retired_reason, "
               "  p.created_by_name, p.created_at, p.updated_at, ST_X(ST_Centroid(p.geom)) AS lon, ST_Y(ST_Centroid(p.geom)) AS lat, "
               "  (SELECT t.title_no FROM titles t WHERE t.parcel_id = p.id AND t.status = 'current') AS title_no, "
               "  COALESCE((SELECT json_agg(json_build_object('id', x.id, 'pin', x.pin, 'kind', i.kind) ORDER BY x.pin) "
@@ -266,6 +268,13 @@ async def create_parcel(body: ParcelIn, user=Depends(need("officer", write=True)
     c = await check(conn, user, body)
     if not c["ok"]:
         raise Problem(422, " ".join(c["problems"]), code="not_registrable", check=c)
+    surveyor_text = body.surveyor.strip()
+    if body.surveyor_id:
+        cur = await conn.execute("SELECT name, surcon_no FROM surveyors WHERE id = %s AND org_id = %s", (body.surveyor_id, user["org_id"]))
+        sv = await cur.fetchone()
+        if not sv:
+            raise Problem(422, "That surveyor is not on your list.", code="validation", fields={"surveyor_id": ["not listed"]})
+        surveyor_text = surveyor_text or sv["name"] + (f" (SURCON {sv['surcon_no']})" if sv["surcon_no"] else "")
     s = await org_settings(conn, user)
     pending = chains.pending_new_parcel(s, user, steps(s, "parcel"))      # a registrar's own parcels need no one else, unless a chain is set
     pid, pin = await insert_parcel(conn, user, c["geometry"]["coordinates"][0], c["area_sqm"], c["perimeter_m"], c["beacons"],
@@ -273,7 +282,9 @@ async def create_parcel(body: ParcelIn, user=Depends(need("officer", write=True)
                                    closure_error_m=(c["closure"] or {}).get("misclosure_m"), closure_ratio=(c["closure"] or {}).get("ratio"),
                                    correction=c["correction"], closed_to_start=closed_record(c, user), land_use=body.land_use.strip(), address=body.address.strip(),
                                    locality=body.locality.strip(), notes=body.notes.strip(), survey_plan_no=body.survey_plan_no.strip(),
-                                   surveyor=body.surveyor.strip(), survey_date=body.survey_date)
+                                   surveyor=surveyor_text, surveyor_id=body.surveyor_id, survey_date=body.survey_date)
+    if not pending:
+        await seals.snapshot(conn, pid)
     await audit(conn, user, "parcel.create", "parcel", pid, pin=pin, area_sqm=c["area_sqm"], method=c["method"],
                 pending=True if pending else None, closed_to_start=closed_record(c, user))
     return await get_parcel(pid, user, conn)
@@ -368,6 +379,8 @@ async def _decide_parcel(conn, user, parcel_id, status, note):
         raise Problem(409, f"{p['pin']} is not waiting for a decision.", code="decided")
     await conn.execute("INSERT INTO approvals (target_type, target_id, by_id, by_name, note) VALUES ('parcel', %s, %s, %s, %s) "
                        "ON CONFLICT DO NOTHING", (parcel_id, user["id"], user["name"], note.strip()))
+    if status == "active":
+        await seals.snapshot(conn, parcel_id)
     await audit(conn, user, "parcel.approve" if status == "active" else "parcel.reject", "parcel", parcel_id, pin=row["pin"],
                 note=note.strip() or None)
     return await get_parcel(parcel_id, user, conn)
@@ -424,6 +437,7 @@ async def get_parcel(parcel_id: UUID, user=Depends(need()), conn=Depends(get_con
     cur = await conn.execute("SELECT ST_AsGeoJSON(geom, 9) AS g FROM parcels WHERE id = %s", (parcel_id,))
     p["geometry"] = json.loads((await cur.fetchone())["g"])
     p["grid_name"] = geodesy.grid_name(p["source_epsg"])
+    p["has_seal"] = bool(await seals.for_parcel(conn, parcel_id, user["org_id"]))
     cur = await conn.execute("SELECT seq, name, easting, northing, lon, lat FROM beacons WHERE parcel_id = %s ORDER BY seq", (parcel_id,))
     p["beacons"] = await cur.fetchall()
     cur = await conn.execute(
@@ -639,3 +653,12 @@ async def import_dxf(body: DxfIn, user=Depends(need("officer"))):
     if not out["shapes"]:
         raise Problem(422, "No closed boundaries were found in this drawing. Parcels must be closed polylines.", code="no_shapes")
     return {"filename": body.filename, **out}
+
+
+@router.get("/parcels/{parcel_id}/seal", summary="The surveyor's verified seal for this parcel's plan, to print on the extract")
+async def parcel_seal(parcel_id: UUID, user=Depends(need()), conn=Depends(get_conn)):
+    img = await seals.for_parcel(conn, parcel_id, user["org_id"])
+    if not img:
+        raise Problem(404, "This parcel's plan has no verified seal.", code="not_found")
+    return Response(bytes(img["data"]), media_type=img["mime"], headers={"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff",
+                                                                      "Content-Security-Policy": "default-src 'none'; sandbox"})
