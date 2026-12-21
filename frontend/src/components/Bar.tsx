@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import { ROLE_NAME } from "../lib/format";
 import { brandLockup } from "../lib/identity";
@@ -62,8 +62,23 @@ export default function Bar({ me, onSignOut }: { me: Me; onSignOut: () => void }
   const [open, setOpen] = useState(false);
   useEffect(() => { void api.apps().then(setApps, () => setApps([])); }, []);
   const notice = licenceNotice(me.product);
-  const links: [string, string, boolean][] = [["/", "Register", true], ["/map", "Map", true], ["/instruments", "Instruments", true], ["/enumeration", "Enumeration", true], ["/fees", "Fees", !me.features.length || me.features.includes("fees")], ["/parcels/new", "New parcel", me.role !== "viewer"],
-    ["/approvals", "Approvals", me.role !== "viewer"], ["/team", "Team", true], ["/surveyors", "Surveyors", me.role === "registrar"], ["/settings", "Settings", me.role === "registrar"], ["/activity", "Activity", me.role === "registrar"]];
+  const loc = useLocation();
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setMore(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!more) return;
+    const away = (e: MouseEvent) => { if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMore(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); };
+    window.addEventListener("mousedown", away); window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("mousedown", away); window.removeEventListener("keydown", esc); };
+  }, [more]);
+  // what people use every day stays on the bar; running the office goes under one menu, so the bar fits
+  const links: [string, string, boolean][] = [["/", "Register", true], ["/map", "Map", true], ["/instruments", "Instruments", true], ["/enumeration", "Enumeration", true],
+    ["/fees", "Fees", !me.features.length || me.features.includes("fees")], ["/parcels/new", "New parcel", me.role !== "viewer"], ["/approvals", "Approvals", me.role !== "viewer"]];
+  const office: [string, string, boolean][] = [["/team", "Team", true], ["/surveyors", "Surveyors", me.role === "registrar"], ["/settings", "Settings", me.role === "registrar"], ["/activity", "Activity", me.role === "registrar"]];
+  const shown = office.filter((l) => l[2]);
+  const inOffice = shown.some(([to]) => loc.pathname === to || loc.pathname.startsWith(`${to}/`));
   return (
     <>
       <header className="ge-bar">
@@ -75,10 +90,16 @@ export default function Bar({ me, onSignOut }: { me: Me; onSignOut: () => void }
         ); })()}
         <nav className={`land-nav${open ? " is-open" : ""}`} aria-label="Sections" onClick={() => setOpen(false)}>
           {links.filter((l) => l[2]).map(([to, label]) => <NavLink key={to} to={to} end={to === "/" || to === "/parcels/new"}>{label}</NavLink>)}
+          <div className={`land-more${more ? " is-open" : ""}`} ref={moreRef} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className={`land-more-btn${inOffice ? " active" : ""}`} aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((v) => !v)}>Office ▾</button>
+            <div className="land-more-pop" role="menu" aria-label="Office" onClick={() => setOpen(false)}>
+              {shown.map(([to, label]) => <NavLink key={to} to={to} role="menuitem">{label}</NavLink>)}
+            </div>
+          </div>
         </nav>
         <span className="ge-spacer" />
         <Apps apps={apps} />
-        <div className="ge-who">{me.name}<span>{me.org_name ?? "GeoEstate staff"} · {ROLE_NAME[me.role]}</span></div>
+        <div className="ge-who" title={`${me.name} · ${me.org_name ?? "GeoEstate staff"} · ${ROLE_NAME[me.role]}`}>{me.name}<span>{me.org_name ?? "GeoEstate staff"} · {ROLE_NAME[me.role]}</span></div>
         <button type="button" className="ge-btn ge-btn-ghost ge-btn-sm" onClick={onSignOut}>Sign out</button>
         <button type="button" className="ge-btn ge-btn-sm land-menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>Menu</button>
       </header>

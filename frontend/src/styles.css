@@ -31,14 +31,29 @@
 
 /* the bar's sections */
 .land-nav { display: flex; gap: 4px; margin-left: 18px; }
-.land-nav a { padding: 8px 12px; border-radius: 8px; text-decoration: none; color: var(--ge-muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.land-nav a { padding: 8px 10px; border-radius: 8px; text-decoration: none; color: var(--ge-muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .land-nav a:hover { background: var(--ge-bg); color: var(--ge-ink); }
 .land-nav a.active { color: var(--ge-navy); background: var(--ge-navy-50); }
 .land-menu { display: none; }
-@media (max-width: 900px) {
+.land-more { position: relative; }
+.land-more-btn { padding: 8px 10px; border-radius: 8px; border: 0; background: none; font: inherit; font-weight: 600; font-size: 14px; color: var(--ge-muted); cursor: pointer; white-space: nowrap; }
+.land-more-btn:hover { background: var(--ge-bg); color: var(--ge-ink); }
+.land-more-btn.active, .land-more.is-open .land-more-btn { color: var(--ge-navy); background: var(--ge-navy-50); }
+.land-more-pop { display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 170px; padding: 6px; background: #fff; border: 1px solid var(--ge-line); border-radius: 10px; box-shadow: 0 10px 24px rgba(27,43,94,.12); flex-direction: column; gap: 2px; z-index: 30; }
+.land-more.is-open .land-more-pop { display: flex; }
+/* the bar never wraps or squeezes the person's name and Sign out */
+.ge-bar { min-width: 0; }
+.ge-bar .ge-who { flex: none; white-space: nowrap; max-width: 240px; }
+.ge-bar .ge-who span { overflow: hidden; text-overflow: ellipsis; }
+.ge-bar > .ge-btn { flex: none; white-space: nowrap; }
+@media (max-width: 1340px) {                              /* below this the sections no longer fit beside the name, so they go behind Menu */
+  .land-more-btn { display: none; }                      /* in the small-screen menu the office links are listed with the rest */
+  .land-more-pop, .land-more.is-open .land-more-pop { display: contents; }
   .land-menu { display: inline-flex; }
   .land-nav { display: none; position: absolute; top: 60px; left: 0; right: 0; flex-direction: column; margin: 0; padding: 8px; background: #fff; border-bottom: 1px solid var(--ge-line); box-shadow: 0 10px 20px rgba(27,43,94,.08); }
   .land-nav.is-open { display: flex; }
+}
+@media (max-width: 900px) {
   .two { grid-template-columns: 1fr; }
 }
 
