@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { AtlasShell, Icon, Pill, Stat, TabbedTable, type NavSection } from "../components/Atlas";
 import { ErrorText, useAction } from "../components/ui";
-import { ApiError, api, portalSignInUrl } from "../lib/api";
+import { ApiError, BASE, api, portalSignInUrl } from "../lib/api";
 import PlanDrawing from "../components/PlanDrawing";
 import { area, day, joinBearing, metres, parseRows, splitBearing, when } from "../lib/format";
 import { MAX_DXF, PLAN_FORMATS, readBase64 } from "../lib/readFile";
@@ -15,6 +17,9 @@ const blank = { survey_plan_no: "", client_name: "", locality: "", address: "", 
 
 /** The surveyor portal: a licensed surveyor, outside any office, sends a survey plan and follows it. Nothing here reads the register. */
 export default function PortalPage() {
+  const loc = useLocation();
+  const view = loc.pathname.startsWith("/portal/send") ? "send" : loc.pathname.startsWith("/portal/profile") ? "profile" : "dashboard";
+  const [sealKey, setSealKey] = useState(0);
   const [me, setMe] = useState<PortalMe | null>(null);
   const [out, setOut] = useState(false);
   const [problem] = useState<string | null>(() => new URLSearchParams(window.location.search).get("problem"));
@@ -111,29 +116,97 @@ export default function PortalPage() {
   };
 
   if (out) return (
-    <main className="ge-main"><div className="lookup"><section className="ge-card">
-      <h1>Surveyor portal</h1>
-      <p>Licensed surveyors send survey plans to a Lands office here. Sign in with your GeoEstate ID, using the email the office has on its list of surveyors.</p>
-      {problem && <p className="ge-notice ge-notice-warn" style={{ borderRadius: 8 }}>{problem}</p>}
-      <a className="ge-btn ge-btn-primary" href={portalSignInUrl()}>Sign in with GeoEstate ID</a>
-    </section></div></main>);
-  if (!me) return <main className="ge-main"><ErrorText error={err} />{!err && <p className="loading">Opening the surveyor portal…</p>}</main>;
+    <div className="at-split">
+      <section className="at-hero">
+        <div className="at-brand"><span className="at-mark"><Icon name="pin" size={16} /></span><div><strong>GeoEstate</strong><small>Surveyor portal</small></div></div>
+        <h2>Send survey plans to the Lands office. Carry your seal with them.</h2>
+        <p>Licensed surveyors sign in once, upload their seal for the office to verify, and send plans straight into the approval chain.</p>
+        <div className="at-feats">
+          <div className="at-feat"><span className="at-ico"><Icon name="send" /></span><strong>Send a plan</strong><small>DWG, DXF, shapefile, GeoJSON, KML, CSV or typed beacons</small></div>
+          <div className="at-feat"><span className="at-ico"><Icon name="seal" /></span><strong>Your seal</strong><small>Verified by the office, then printed on every extract</small></div>
+          <div className="at-feat"><span className="at-ico"><Icon name="inbox" /></span><strong>Follow it through</strong><small>See who is examining it and why it was returned</small></div>
+          <div className="at-feat"><span className="at-ico"><Icon name="grid" /></span><strong>Checked on the spot</strong><small>Closure, area and overlaps before you send</small></div>
+        </div>
+      </section>
+      <section className="at-signin"><div>
+        <h1>Sign in</h1>
+        <p>Use your GeoEstate ID, with the email the Lands office has on its list of surveyors.</p>
+        {problem && <p className="ge-notice ge-notice-warn" style={{ borderRadius: 8, padding: 10 }}>{problem}</p>}
+        <a className="ge-btn ge-btn-primary" href={portalSignInUrl()}>Sign in with GeoEstate ID</a>
+      </div></section>
+    </div>);
+  if (!me) return <div className="atlas"><main className="at-body"><ErrorText error={err} />{!err && <p className="ge-muted">Opening the surveyor portal…</p>}</main></div>;
+
+  const waiting = subs.filter((s) => s.status === "pending").length;
+  const nav: NavSection[] = [
+    { label: "Workspace", items: [{ to: "/portal", label: "Dashboard", icon: "grid" }, { to: "/portal/send", label: "Send a plan", icon: "send" }] },
+    { label: "Account", items: [{ to: "/portal/profile", label: "Profile and seal", icon: "seal" }] }];
+  const title = view === "send" ? "Send a survey plan" : view === "profile" ? "Profile and seal" : "Dashboard";
+  const sealStates = me.offices.map((o) => o.seal_state);
+  const sealNote = !me.seal ? "Not uploaded" : sealStates.includes("verified") ? "Verified" : sealStates.includes("rejected") ? "Needs a new seal" : "Waiting for review";
+  const upload = async (picked: File | undefined) => {
+    if (!picked) return;
+    if (picked.size > 600 * 1024) { setErr(new Error("That picture is too large. Use a PNG, JPEG or WebP under 600 KB.")); return; }
+    setErr(null);
+    const got = await run("seal", async () => api.portalSeal(picked.name, await readBase64(picked)), "Seal uploaded. The office will check it.");
+    if (got) { setMe(got); setSealKey((k) => k + 1); }
+  };
 
   return (
-    <main className="ge-main">
-      <div className="lookup">
-        <section className="ge-card">
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline" }}>
-            <h1 style={{ margin: 0 }}>Surveyor portal</h1>
-            <button className="ge-btn" onClick={() => void api.portalSignOut().finally(() => window.location.assign("/portal"))}>Sign out</button>
-          </div>
-          <p className="ge-muted">{me.name} · {me.email}</p>
-          {!me.offices.length && <p className="ge-notice ge-notice-info" style={{ borderRadius: 8 }}>No office has accepted {me.email} yet. Ask the Lands office you work with to add this email
-            to its list of surveyors, then come back.</p>}
-        </section>
+    <AtlasShell product="Surveyor portal" section="Surveyor portal" title={title} nav={nav} user={{ name: me.name, role: me.offices.length ? `Surveyor · ${me.offices.length} office${me.offices.length > 1 ? "s" : ""}` : "Surveyor" }}
+      onSignOut={() => void api.portalSignOut().finally(() => window.location.assign("/portal"))}>
+      {!me.offices.length && <p className="ge-notice ge-notice-info" style={{ borderRadius: 8, padding: 12 }}>No office has accepted {me.email} yet. Ask the Lands office you work with to add this email
+        to its list of surveyors, then come back.</p>}
+      <ErrorText error={err} />
 
-        {me.offices.length > 0 && <section className="ge-card">
-          <h2>Send a survey plan</h2>
+      {view === "dashboard" && <>
+        <div className="at-stats">
+          <Stat label="Plans sent" value={subs.length} icon="send" />
+          <Stat label="With the office" value={waiting} icon="inbox" note="waiting for a decision" />
+          <Stat label="Registered" value={subs.filter((s) => s.status === "active").length} icon="pin" />
+          <Stat label="Your seal" value={<span style={{ fontSize: 20 }}>{sealNote}</span>} icon="seal" />
+        </div>
+        {me.offices.length > 0 && me.seal && !sealStates.includes("verified") && <p className="ge-notice ge-notice-warn" style={{ borderRadius: 10, padding: 12 }}>Your seal is not verified by any office yet, so it will not appear on registered plans. <Link to="/portal/profile">See where it stands</Link>.</p>}
+        {me.offices.length > 0 && !me.seal && <p className="ge-notice ge-notice-warn" style={{ borderRadius: 10, padding: 12 }}>Upload your seal so it can be printed with your plans. <Link to="/portal/profile">Upload it</Link>.</p>}
+        <TabbedTable<PortalSubmission> rows={subs} per={8} empty="Nothing sent yet."
+          tabs={[{ key: "all", label: "All", test: () => true }, { key: "pending", label: "With the office", test: (r) => r.status === "pending" },
+            { key: "active", label: "Registered", test: (r) => r.status === "active" }, { key: "rejected", label: "Returned", test: (r) => r.status === "rejected" }]}
+          match={(r, q) => `${r.plan_no} ${r.office} ${r.locality} ${r.client_name}`.toLowerCase().includes(q)}
+          head={["Plan", "Office", "Sent", "Where it stands"]}
+          row={(s) => <tr key={s.id}>
+            <td><strong>{s.plan_no}</strong><small>{s.locality}{s.area_sqm ? ` · ${area(s.area_sqm)}` : ""}</small></td>
+            <td>{s.office}</td><td>{when(s.sent_at)}</td>
+            <td><Pill tone={s.status === "pending" ? "pending" : s.status}>{s.status_name}</Pill>
+              {s.waiting_for && <small>Waiting for {s.waiting_for}</small>}{s.pin && <small>Parcel {s.pin}</small>}
+              {s.reason && <small>Reason: {s.reason}{s.decided_by ? ` (${s.decided_by})` : ""}</small>}</td></tr>} />
+      </>}
+
+      {view === "profile" && <div className="at-grid2">
+        <section className="at-card">
+          <h2>Your seal</h2>
+          <p className="ge-muted" style={{ marginTop: 0 }}>Upload a clear picture of your seal: PNG, JPEG or WebP, up to 600 KB, on a white or transparent background. The office checks it before it is printed on a plan.</p>
+          <div className="at-row">
+            {me.seal ? <div className="at-seal"><img key={sealKey} src={`${BASE}/portal/seal?v=${sealKey}`} alt="Your seal" /></div> : <div className="at-seal none">No seal uploaded yet</div>}
+            <div>
+              <label className="ge-btn ge-btn-primary" style={{ display: "inline-block" }}>{me.seal ? "Upload a new seal" : "Upload your seal"}
+                <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Seal picture" className="sr-only" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              {busy === "seal" && <p className="ge-muted">Uploading…</p>}
+              {me.seal && <p className="ge-small ge-muted">A new picture is checked again. Until then, the seal an office has already verified stays in use.</p>}
+            </div>
+          </div>
+        </section>
+        <section className="at-card">
+          <h2>Offices</h2>
+          {!me.offices.length && <p className="ge-muted">None yet.</p>}
+          {me.offices.map((o) => <div key={o.org_id} style={{ padding: "10px 0", borderTop: "1px solid var(--at-line)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><strong>{o.name}</strong><Pill tone={o.seal_state}>{o.seal_state === "none" ? "No seal" : `Seal ${o.seal_state_name.toLowerCase()}`}</Pill></div>
+            <small>{o.surcon_no || "No SURCON number"}{o.firm ? ` · ${o.firm}` : ""}{o.valid_until ? ` · accepted until ${day(o.valid_until)}` : ""}</small>
+            {o.seal_reason && <small style={{ color: "var(--at-red)" }}>Returned: {o.seal_reason}</small>}</div>)}
+        </section>
+        <section className="at-card"><h2>Account</h2><p style={{ margin: 0 }}>{me.name}</p><small>{me.email}</small></section>
+      </div>}
+
+      {view === "send" && me.offices.length > 0 && <section className="at-card">
           {me.offices.length > 1 && <label className="ge-field">To which office<select value={org} onChange={(e) => { setOrg(e.target.value); setFile(null); setChk(null); }}>
             {me.offices.map((o) => <option key={o.org_id} value={o.org_id}>{o.name}</option>)}</select></label>}
           {me.offices.length === 1 && <p>To <strong>{me.offices[0].name}</strong>{me.offices[0].valid_until ? ` (accepted until ${day(me.offices[0].valid_until)})` : ""}</p>}
@@ -196,25 +269,7 @@ export default function PortalPage() {
             <PlanDrawing beacons={chk.c.beacons} className="plot" />
           </>}
           {fresh?.ok && <button className="ge-btn ge-btn-primary" style={{ marginTop: 10 }} disabled={busy === "send"} onClick={() => void send()}>Send to the office</button>}
-        </section>}
-
-        <section className="ge-card">
-          <h2>Your submissions</h2>
-          {!subs.length && <p className="ge-muted">Nothing sent yet.</p>}
-          {subs.length > 0 && <div className="table-wrap"><table className="ge-table">
-            <thead><tr><th>Plan</th><th>Office</th><th>Sent</th><th>Where it stands</th></tr></thead>
-            <tbody>{subs.map((s) => (
-              <tr key={s.id}>
-                <td>{s.plan_no}<div className="ge-muted ge-small">{s.locality}{s.area_sqm ? ` · ${area(s.area_sqm)}` : ""}</div></td>
-                <td>{s.office}</td><td>{when(s.sent_at)}</td>
-                <td><strong>{s.status_name}</strong>
-                  {s.waiting_for && <div className="ge-small">Waiting for {s.waiting_for}</div>}
-                  {s.pin && <div className="ge-small">Parcel {s.pin}</div>}
-                  {s.reason && <div className="ge-small">Reason: {s.reason}{s.decided_by ? ` (${s.decided_by})` : ""}</div>}</td>
-              </tr>))}</tbody>
-          </table></div>}
-        </section>
-      </div>
-    </main>
+      </section>}
+    </AtlasShell>
   );
 }

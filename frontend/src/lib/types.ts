@@ -32,6 +32,7 @@ export interface ParcelRow {
   parents?: { id: string; pin: string; kind: string }[]; children?: { id: string; pin: string; kind: string }[];
 }
 export interface Parcel extends ParcelRow {
+  surveyor_id?: string | null; has_seal?: boolean;
   approval?: Approval;
   geometry: GeoJSON.Polygon; grid_name: string; beacons: Beacon[]; neighbours: { id: string; pin: string; land_use: string }[];
   history: { at: string; actor_name: string; action: string; details: Record<string, unknown> }[];
@@ -134,10 +135,15 @@ export interface QueueItem { id: string; type: "parcel" | "instrument"; kind: st
   parcel_id?: string; locality?: string; steps_total: number; steps_done: number | null; waiting_for: string | null; waiting_for_name: string; can_act: boolean }
 
 export interface Surveyor { id: string; name: string; email: string; surcon_no: string; firm: string; valid_until: string | null; status: "active" | "suspended";
-  added_by_name: string; created_at: string; invited_at: string | null; submissions: number; last_submitted: string | null }
+  added_by_name: string; created_at: string; invited_at: string | null; submissions: number; last_submitted: string | null;
+  seal_state: SealState; seal_state_name: string; has_seal: boolean; seal_in_use: boolean; seal_reason: string | null; seal_verified_by_name?: string | null; seal_verified_at?: string | null; seal_uploaded_at?: string | null }
+export type SealState = "none" | "pending" | "verified" | "rejected";
+export interface SurveyorListed { id: string; name: string; surcon_no: string; firm: string; status: string; has_verified_seal: boolean }
+export interface InboxItem { id: string; plan_no: string; client_name: string; created_at: string; surveyor_id: string; surveyor: string; surcon_no: string; parcel_id: string; pin: string | null;
+  status: "pending" | "active" | "rejected" | "retired"; area_sqm: number | null; locality: string; decided_by_name: string | null; decided_at: string | null; decision_note: string }
 export interface SurveyorList { enabled: boolean; portal_url: string; surveyors: Surveyor[]; invitation?: { sent: boolean; why: string | null } | null }
-export interface PortalOffice { org_id: string; name: string; surcon_no: string; firm: string; valid_until: string | null }
-export interface PortalMe { id: string; name: string; email: string; offices: PortalOffice[] }
+export interface PortalOffice { org_id: string; name: string; surcon_no: string; firm: string; valid_until: string | null; seal_state: SealState; seal_state_name: string; seal_reason: string | null }
+export interface PortalMe { id: string; name: string; email: string; seal: boolean; offices: PortalOffice[] }
 export interface PortalPlan { method: "traverse" | "coordinates"; points?: { x: number; y: number; beacon: string }[];
   start?: { easting: number; northing: number; beacon: string }; legs?: { beacon: string; bearing: string; distance_m: number }[]; epsg?: number; plan_area_sqm?: number; survey_plan_no: string; survey_date?: string;
   client_name: string; locality: string; address: string; land_use: string; notes: string; filename: string }

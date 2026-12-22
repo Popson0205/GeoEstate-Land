@@ -1,4 +1,4 @@
-import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement, RoleInfo, Member, Chains, QueueItem, SurveyorList, PortalMe, PortalPlan, PortalCheck, PortalSubmission } from "./types";
+import type { App, Control, DxfRead, EnumFeature, EnumResult, EnumSource, GeohubProject, Workflow, AuditEntry, Check, Grid, HolderData, Home, Instrument, InstrumentKind, Kinds, Me, OrgSettings, Parcel, ParcelRow, PartyDetail, PartyIn, PartyRow, PublicResult, Register, ArrearsRow, Charge, FeeSummary, Notice, Rates, Receipt, RentRun, Statement, RoleInfo, Member, Chains, QueueItem, SurveyorList, PortalMe, PortalPlan, PortalCheck, PortalSubmission, SurveyorListed, InboxItem } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public body?: Record<string, unknown>) { super(message); }
@@ -39,7 +39,7 @@ export interface CaptureBody {
   plan_area_sqm?: number;
   close_to_start?: boolean; close_reason?: string;
 }
-export type ParcelDetails = { land_use?: string; address?: string; locality?: string; notes?: string; survey_plan_no?: string; surveyor?: string; survey_date?: string | null };
+export type ParcelDetails = { land_use?: string; address?: string; locality?: string; notes?: string; survey_plan_no?: string; surveyor?: string; surveyor_id?: string | null; survey_date?: string | null };
 
 export const api = {
   me: () => req<Me>("GET", "/me"),
@@ -82,6 +82,11 @@ export const api = {
   reinviteSurveyor: (id: string) => req<SurveyorList>("POST", `/surveyors/${id}/invite`),
   changeSurveyor: (id: string, b: Record<string, unknown>) => req<SurveyorList>("PATCH", `/surveyors/${id}`, b),
   removeSurveyor: (id: string) => req<SurveyorList>("DELETE", `/surveyors/${id}`),
+  surveyorsListed: () => req<SurveyorListed[]>("GET", "/surveyors-listed"),
+  surveyorsInbox: () => req<InboxItem[]>("GET", "/surveyors-inbox"),
+  verifySeal: (id: string) => req<SurveyorList>("POST", `/surveyors/${id}/seal/verify`, {}),
+  rejectSeal: (id: string, note: string) => req<SurveyorList>("POST", `/surveyors/${id}/seal/reject`, { note }),
+  portalSeal: (filename: string, content_b64: string) => req<PortalMe>("POST", "/portal/seal", { filename, content_b64 }),
   portalMe: () => req<PortalMe>("GET", "/portal/me"),
   portalPlan: (org: string, filename: string, content_b64: string) => req<DxfRead>("POST", `/portal/offices/${org}/plan`, { filename, content_b64 }),
   portalGrids: () => req<Grid[]>("GET", "/portal/grids"),

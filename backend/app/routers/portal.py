@@ -18,7 +18,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 
 from .. import chain as chains
-from .. import geodesy, plans
+from .. import geodesy, plans, seals
 from ..audit import audit
 from ..config import settings
 from ..db import get_conn
@@ -77,7 +77,8 @@ async def surveyor_login(request: Request, response: Response) -> dict:
 async def offices_of(conn, who: dict) -> list[dict]:
     """The offices that accept this person right now: listed by email, active, in date, and with the portal open."""
     cur = await conn.execute(
-        "SELECT s.id AS surveyor_id, s.org_id, st.org_name, s.surcon_no, s.firm, s.valid_until "
+        "SELECT s.id AS surveyor_id, s.org_id, st.org_name, s.surcon_no, s.firm, s.valid_until, s.seal_id, s.seal_rejected_id, s.seal_note, "
+        "  (SELECT e.id FROM seals e WHERE e.email = s.email ORDER BY e.uploaded_at DESC LIMIT 1) AS latest_seal "
         "FROM surveyors s JOIN settings st ON st.org_id = s.org_id "
         "WHERE s.email = %s AND s.status = 'active' AND st.surveyor_portal AND (s.valid_until IS NULL OR s.valid_until >= current_date) "
         "ORDER BY st.org_name", (who["email"],))
@@ -139,8 +140,34 @@ async def sign_out(request: Request):
 @router.get("/portal/me", summary="Who is signed in, and the offices that accept their plans")
 async def me(who=Depends(surveyor_login), conn=Depends(get_conn)):
     offices = await offices_of(conn, who)
-    return {**who, "offices": [{"org_id": str(o["org_id"]), "name": o["org_name"], "surcon_no": o["surcon_no"], "firm": o["firm"],
-                                "valid_until": o["valid_until"]} for o in offices]}
+    mine = await seals.latest_of(conn, who["email"])
+    return {**who, "seal": {"uploaded_at": mine["uploaded_at"], "mime": mine["mime"]} if mine else None,
+            "offices": [{"org_id": str(o["org_id"]), "name": o["org_name"], "surcon_no": o["surcon_no"], "firm": o["firm"], "valid_until": o["valid_until"],
+                         "seal_state": seals.state(o), "seal_state_name": seals.STATES[seals.state(o)],
+                         "seal_reason": o["seal_note"] if seals.state(o) == "rejected" else None} for o in offices]}
+
+
+# ---- the surveyor's seal ----
+class SealIn(BaseModel):
+    filename: str = Field("", max_length=200)
+    content_b64: str = Field(max_length=900_000)
+
+
+@router.post("/portal/seal", summary="Upload your seal (PNG, JPEG or WebP). Each office that accepts you checks it before it is printed on a plan")
+async def upload_seal(body: SealIn, who=Depends(surveyor_login), conn=Depends(get_conn)):
+    raw, mime = seals.decode(body.content_b64)
+    await seals.store(conn, who["email"], raw, mime)
+    return await me(who, conn)
+
+
+@router.get("/portal/seal", summary="Your seal, as uploaded")
+async def my_seal(who=Depends(surveyor_login), conn=Depends(get_conn)):
+    cur = await conn.execute("SELECT mime, data FROM seals WHERE email = %s ORDER BY uploaded_at DESC LIMIT 1", (who["email"],))
+    img = await cur.fetchone()
+    if not img:
+        raise Problem(404, "You have not uploaded a seal.", code="not_found")
+    return Response(bytes(img["data"]), media_type=img["mime"], headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+                                                                      "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 # ---- sending a plan ----
@@ -240,7 +267,8 @@ async def submit(org_id: UUID, body: SubmitIn, who=Depends(surveyor_login), conn
                                    method=c["method"], source_epsg=c["epsg"], closure_error_m=(c["closure"] or {}).get("misclosure_m"),
                                    closure_ratio=(c["closure"] or {}).get("ratio"), correction=c["correction"], closed_to_start=None,
                                    land_use=body.land_use.strip(), address=body.address.strip(), locality=body.locality.strip(), notes=notes.strip(),
-                                   survey_plan_no=body.survey_plan_no.strip(), surveyor=surveyor, survey_date=body.survey_date)
+                                   survey_plan_no=body.survey_plan_no.strip(), surveyor=surveyor, survey_date=body.survey_date,
+                                   surveyor_id=o["surveyor_id"])
     cur = await conn.execute("INSERT INTO submissions (org_id, surveyor_id, parcel_id, plan_no, client_name, filename) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                              (org_id, o["surveyor_id"], pid, body.survey_plan_no.strip(), body.client_name.strip(), body.filename.strip()))
     sid = (await cur.fetchone())["id"]

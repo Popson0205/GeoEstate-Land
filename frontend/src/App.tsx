@@ -39,7 +39,7 @@ export default function App() {
   const [stop, setStop] = useState<string | null>(null);
   const out = loc.pathname === "/signed-out";
   const open = loc.pathname.startsWith("/lookup/");          // the public lookup: no sign-in
-  const portal = loc.pathname === "/portal";                 // the surveyor portal: its own sign-in, no office
+  const portal = loc.pathname === "/portal" || loc.pathname.startsWith("/portal/");                 // the surveyor portal: its own sign-in, no office
 
   const load = useCallback(async () => {
     splash?.step("Checking your GeoEstate ID", 40);
@@ -61,6 +61,7 @@ export default function App() {
   }, []);
 
   if (portal) return <PortalPage />;
+  if (me && loc.pathname.startsWith("/surveyors")) return <SurveyorsPage me={me} />;
   if (open) return <Routes><Route path="/lookup/:slug" element={<PublicLookupPage />} /></Routes>;
   if (out) return <SignedOutPage />;
   if (stop) return <SignedOutPage reason={stop} />;
@@ -92,7 +93,6 @@ export default function App() {
           <Route path="/settings" element={<SettingsPage me={me} />} />
           <Route path="/settings/control" element={<ControlPage me={me} />} />
           <Route path="/team" element={<TeamPage me={me} />} />
-          <Route path="/surveyors" element={<SurveyorsPage me={me} />} />
           <Route path="/approvals" element={<ApprovalsPage />} />
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="*" element={<div className="ge-card"><h1>Not found</h1><p><a href="/">Back to the register</a></p></div>} />
