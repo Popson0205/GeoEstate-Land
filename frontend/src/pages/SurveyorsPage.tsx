@@ -4,7 +4,7 @@ import { AtlasShell, Pill, Stat, TabbedTable, type NavSection } from "../compone
 import { BASE, api } from "../lib/api";
 import { ROLE_NAME, area, day, when } from "../lib/format";
 import type { Me, Surveyor, SurveyorList } from "../lib/types";
-import { useLoad } from "../lib/useLoad";
+import { LIVE_MS, useLoad } from "../lib/useLoad";
 import { ErrorText, useAction, useToast } from "../components/ui";
 
 const SEAL_TONE: Record<string, string> = { none: "none", pending: "pending", verified: "verified", rejected: "rejected" };
@@ -13,8 +13,8 @@ const SEAL_TONE: Record<string, string> = { none: "none", pending: "pending", ve
 export default function SurveyorsPage({ me }: { me: Me }) {
   const loc = useLocation();
   const view = (loc.pathname.split("/")[2] ?? "") as "" | "people" | "seals" | "plans" | "settings";
-  const l = useLoad(() => api.surveyors());
-  const inbox = useLoad(() => api.surveyorsInbox());
+  const l = useLoad(() => api.surveyors(), [], LIVE_MS);
+  const inbox = useLoad(() => api.surveyorsInbox(), [], LIVE_MS);
   const { busy, run } = useAction();
   const toast = useToast();
   const [f, setF] = useState({ name: "", email: "", surcon_no: "", firm: "", valid_until: "" });

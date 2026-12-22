@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { AtlasShell, Icon, Pill, Stat, TabbedTable, type NavSection } from "../components/Atlas";
+import { LIVE_MS } from "../lib/useLoad";
 import { ErrorText, useAction } from "../components/ui";
 import { ApiError, BASE, api, portalSignInUrl } from "../lib/api";
 import PlanDrawing from "../components/PlanDrawing";
@@ -45,6 +46,15 @@ export default function PortalPage() {
     catch (e) { if (e instanceof ApiError && e.status === 401) setOut(true); else setErr(e); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {   // follow what the office does with the plans, without a refresh
+    if (!me) return;
+    const look = () => { if (document.visibilityState === "hidden") return;
+      void api.portalSubmissions().then((s) => setSubs((old) => (JSON.stringify(old) === JSON.stringify(s) ? old : s)), () => undefined);
+      void api.portalMe().then((m) => setMe((old) => (JSON.stringify(old) === JSON.stringify(m) ? old : m)), () => undefined); };
+    const t = window.setInterval(look, LIVE_MS);
+    document.addEventListener("visibilitychange", look);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", look); };
+  }, [me?.id]);
   useEffect(() => { if (me?.offices.length) api.portalGrids().then(setGrids).catch(() => undefined); }, [me]);
 
   const grid = epsg ? Number(epsg) : undefined;

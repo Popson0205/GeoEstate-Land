@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
-import { useLoad } from "../lib/useLoad";
+import { LIVE_MS, useLoad } from "../lib/useLoad";
 import { ErrorText } from "../components/ui";
 import { when } from "../lib/format";
 
 /** Work waiting for approval: what you may act on first, then the rest. */
 export default function ApprovalsPage() {
-  const q = useLoad(() => api.approvals());
+  const q = useLoad(() => api.approvals(), [], LIVE_MS);
   const items = q.data ?? [];
   return (
     <>

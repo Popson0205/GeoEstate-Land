@@ -2,14 +2,14 @@ import { useState } from "react";
 import { InstrumentLine } from "../components/RegisterView";
 import { ErrorText } from "../components/ui";
 import { api } from "../lib/api";
-import { useLoad } from "../lib/useLoad";
+import { LIVE_MS, useLoad } from "../lib/useLoad";
 
 const TABS: [string, string][] = [["lodged", "Waiting"], ["registered", "Registered"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"], ["all", "All"]];
 
 /** The day book: instruments lodged and waiting for a registrar, and what was decided. */
 export default function InstrumentsPage() {
   const [tab, setTab] = useState("lodged");
-  const list = useLoad(() => api.instruments(tab), [tab]);
+  const list = useLoad(() => api.instruments(tab), [tab], LIVE_MS);
   return (
     <>
       <h1>Instruments</h1>
