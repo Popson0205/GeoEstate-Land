@@ -4,7 +4,7 @@ import { ErrorText } from "../components/ui";
 import { api } from "../lib/api";
 import { area, day } from "../lib/format";
 import type { Me, ParcelRow } from "../lib/types";
-import { useLoad } from "../lib/useLoad";
+import { LIVE_MS, useLoad } from "../lib/useLoad";
 
 const lineageVerb = (kind: string, dir: "to" | "from") =>
   kind === "amalgamation" ? (dir === "to" ? "Amalgamated into" : "Amalgamated from")
@@ -56,11 +56,11 @@ export function ParcelTable({ rows, empty }: { rows: ParcelRow[]; empty: string 
 
 /** The register: the numbers, and every parcel, searchable. */
 export default function HomePage({ me }: { me: Me }) {
-  const home = useLoad(() => api.home());
+  const home = useLoad(() => api.home(), [], LIVE_MS);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("active");
   const [search, setSearch] = useState({ q: "", status: "active" });
-  const list = useLoad(() => api.parcels(search), [search.q, search.status]);
+  const list = useLoad(() => api.parcels(search), [search.q, search.status], LIVE_MS);
   const h = home.data;
   const submit = (e: FormEvent) => { e.preventDefault(); setSearch({ q: q.trim(), status }); };
 
