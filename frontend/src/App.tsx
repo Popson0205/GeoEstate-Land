@@ -2,7 +2,7 @@ import TeamPage from "./pages/TeamPage";
 import ApprovalsPage from "./pages/ApprovalsPage";
 import { useCallback, useEffect, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import Bar from "./components/Bar";
+import OfficeShell from "./components/OfficeShell";
 import { ApiError, api, signInUrl } from "./lib/api";
 import { applyOrgBrand } from "./lib/identity";
 import type { Me } from "./lib/types";
@@ -70,9 +70,8 @@ export default function App() {
     try { await api.signOut(); } finally { window.location.assign("/signed-out?bye=1"); }
   };
   return (
-    <>
-      <Bar me={me} onSignOut={signOut} />
-      <main className="ge-main" id="main">
+    <OfficeShell me={me} onSignOut={signOut}>
+      <div className="office-page">
         <Routes>
           <Route path="/" element={<HomePage me={me} />} />
           <Route path="/map" element={<MapPage />} />
@@ -97,7 +96,7 @@ export default function App() {
           <Route path="/activity" element={<ActivityPage />} />
           <Route path="*" element={<div className="ge-card"><h1>Not found</h1><p><a href="/">Back to the register</a></p></div>} />
         </Routes>
-      </main>
-    </>
+      </div>
+    </OfficeShell>
   );
 }

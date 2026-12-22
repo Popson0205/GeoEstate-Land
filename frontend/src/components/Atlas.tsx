@@ -16,6 +16,13 @@ const ICONS: Record<string, string> = {
   out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
   pin: "M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   menu: "M3 6h18M3 12h18M3 18h18",
+  plus: "M12 5v14M5 12h14",
+  doc: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8",
+  coin: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 .9-3 2.2 0 3 6 1.6 6 4.600 0 1.300-1.300 2.200-3 2.200a3.200 3.200 0 0 1-3-1.600M12 6v2M12 16v2",
+  check: "M22 11.1V12a10 10 0 1 1-5.900-9.100M22 4 12 14l-3-3",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  layers: "M12 2 2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5",
+  map: "M1 6v16l7-4 8 4 7-4V2l-7 4-8-4zM8 2v16M16 6v16",
 };
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name] ?? ICONS.grid} /></svg>;
@@ -24,8 +31,8 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
 export interface NavItem { to: string; label: string; icon: string; count?: number; end?: boolean }
 export interface NavSection { label: string; items: NavItem[] }
 
-export function AtlasShell({ product, section, nav, foot, user, search, onSearch, onSignOut, title, children }: {
-  product: string; section: string; nav: NavSection[]; foot?: NavItem[]; user: { name: string; role: string };
+export function AtlasShell({ product, section, nav, foot, user, search, onSearch, onSignOut, title, children, topRight, banner, logo, wide }: {
+  topRight?: ReactNode; banner?: ReactNode; logo?: string | null; wide?: boolean; product: string; section: string; nav: NavSection[]; foot?: NavItem[]; user: { name: string; role: string };
   search?: string; onSearch?: (v: string) => void; onSignOut?: () => void; title: string; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -33,14 +40,14 @@ export function AtlasShell({ product, section, nav, foot, user, search, onSearch
   return (
     <div className="atlas">
       <aside className={`at-side${open ? " is-open" : ""}`} aria-label="Sections">
-        <div className="at-brand"><span className="at-mark"><Icon name="pin" size={16} /></span><div><strong>GeoEstate</strong><small>{product}</small></div></div>
+        <div className="at-brand">{logo ? <img className="at-logo" src={logo} alt="" /> : <span className="at-mark"><Icon name="pin" size={16} /></span>}<div><strong>{logo ? product : "GeoEstate"}</strong><small>{logo ? section : product}</small></div></div>
         <nav>
           {nav.map((s) => <div key={s.label} className="at-group"><div className="at-label">{s.label}</div>
             {s.items.map((i) => <NavLink key={i.to} to={i.to} end={i.end ?? true} className={({ isActive }) => `at-item${isActive ? " is-on" : ""}`} onClick={() => setOpen(false)}>
               <Icon name={i.icon} /><span>{i.label}</span>{!!i.count && <em>{i.count}</em>}</NavLink>)}</div>)}
         </nav>
         <div className="at-foot">
-          {foot?.map((i) => i.to.startsWith("http") || i.to.startsWith("/") && i.end === false
+          {foot?.map((i) => i.to.startsWith("http") || (i.to.startsWith("/") && i.end === false)
             ? <a key={i.to} className="at-item" href={i.to}><Icon name={i.icon} /><span>{i.label}</span></a>
             : <NavLink key={i.to} to={i.to} className="at-item"><Icon name={i.icon} /><span>{i.label}</span></NavLink>)}
           <div className="at-user"><span className="at-avatar">{initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div>
@@ -50,12 +57,14 @@ export function AtlasShell({ product, section, nav, foot, user, search, onSearch
       <div className="at-main">
         <header className="at-top">
           <button className="at-icon at-burger" aria-label="Menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
-          <div className="at-crumb"><small>{section}</small><h1>{title}</h1></div>
+          <div className="at-crumb"><small>{section}</small><p className="at-title">{title}</p></div>
           {onSearch && <label className="at-search"><Icon name="search" size={16} /><span className="sr-only">Search</span>
             <input placeholder="Search" value={search ?? ""} onChange={(e) => onSearch(e.target.value)} /></label>}
+          {topRight}
           <span className="at-icon" title="Notifications"><Icon name="bell" /></span>
         </header>
-        <main className="at-body" id="main">{children}</main>
+        {banner}
+        <main className={`at-body${wide ? " is-wide" : ""}`} id="main">{children}</main>
       </div>
     </div>
   );
