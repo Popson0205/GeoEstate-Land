@@ -426,9 +426,13 @@ describe("Land Registry", () => {
     routes["GET /surveyors"] = () => [200, list];
     routes["PUT /surveyors/portal"] = (b) => [200, { ...list, enabled: (b as { enabled: boolean }).enabled }];
     routes["POST /surveyors"] = (b) => [201, { ...list, invitation: { sent: false, why: "Geohub has no email sending set up, so nothing was sent." }, surveyors: [{ id: "s1", ...(b as object), invited_at: null, status: "active", submissions: 0, last_submitted: null, added_by_name: "A", created_at: "2026-12-01T00:00:00Z" }] }];
-    open("/surveyors");
+    routes["GET /surveyors-inbox"] = ok([]);
+    open("/surveyors/settings");
     fireEvent.click(await screen.findByLabelText(/Accept plans from surveyors/));
     await waitFor(() => expect(calls.find((c) => c.method === "PUT" && c.path === "/surveyors/portal")?.body).toEqual({ enabled: true }));
+    cleanup();
+    open("/surveyors/people");
+    await screen.findByText("Accept a surveyor");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Tunde Ojo" } });
     fireEvent.change(screen.getByLabelText(/Email they sign in with/), { target: { value: "tunde@survey.ng" } });
     fireEvent.click(screen.getByRole("button", { name: "Add surveyor" }));
@@ -438,17 +442,16 @@ describe("Land Registry", () => {
   });
 
   it("shows a surveyor their offices and where each plan stands", async () => {
-    routes["GET /portal/me"] = ok({ id: "u1", name: "Tunde Ojo", email: "t@s.ng", offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null }] });
+    routes["GET /portal/me"] = ok({ id: "u1", name: "Tunde Ojo", email: "t@s.ng", seal: false, offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null, seal_state: "none", seal_state_name: "No seal", seal_reason: null }] });
     routes["GET /portal/submissions"] = ok([{ id: "x1", office: "Lagos Lands Bureau", org_id: "o1", plan_no: "LA/2026/101", client_name: "", sent_at: "2026-12-01T10:00:00Z", status: "rejected",
       status_name: "Returned to you", waiting_for: null, area_sqm: 1600, locality: "Ikeja", pin: null, reason: "Beacon PB 3 does not match", decided_by: "Ade", decided_at: "2026-12-02T10:00:00Z" }]);
     open("/portal");
-    await screen.findByText(/To/);
     await screen.findByText("Returned to you");
     expect(screen.getByText(/Beacon PB 3 does not match/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Approvals/ })).toBeNull();      // no office navigation in the portal
   });
 
-  const PORTAL_ME = { id: "u1", name: "Tunde Ojo", email: "t@s.ng", offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null }] };
+  const PORTAL_ME = { id: "u1", name: "Tunde Ojo", email: "t@s.ng", seal: false, offices: [{ org_id: "o1", name: "Lagos Lands Bureau", surcon_no: "1234", firm: "", valid_until: null, seal_state: "none", seal_state_name: "No seal", seal_reason: null }] };
   const PCHECK = { ok: true, problems: [], warnings: [], area_sqm: 1600, perimeter_m: 160, epsg: 26332, closure: null, geometry: { type: "Polygon", coordinates: [] },
     beacons: [1, 2, 3, 4].map((n) => ({ seq: n, name: `B${n}`, easting: 341000 + n, northing: 993000 + n, lon: 3.3, lat: 6.6 })) };
 
@@ -458,8 +461,8 @@ describe("Land Registry", () => {
     routes["POST /portal/offices/o1/check"] = ok(PCHECK);
     routes["POST /portal/offices/o1/submissions"] = () => [201, { id: "x2", office: "Lagos Lands Bureau", org_id: "o1", plan_no: "P1", client_name: "", sent_at: "2026-12-18T10:00:00Z", status: "pending",
       status_name: "Waiting for the office", waiting_for: "the plan examiner", area_sqm: 1600, locality: "", pin: null, reason: null, decided_by: null, decided_at: null }];
-    open("/portal");
-    await screen.findByText(/Send a survey plan/);
+    open("/portal/send");
+    await screen.findByLabelText("Plan file");
     [["B1", "341000", "993000"], ["B2", "341040", "993000"], ["B3", "341040", "993040"]].forEach((r, i) => {
       type(`Beacon ${i + 1}`, r[0]); type(`Easting ${i + 1}`, r[1]); type(`Northing ${i + 1}`, r[2]);
     });
@@ -475,8 +478,8 @@ describe("Land Registry", () => {
   it("lets a surveyor type bearings and distances and sends them as a traverse", async () => {
     routes["GET /portal/me"] = ok(PORTAL_ME); routes["GET /portal/submissions"] = ok([]); routes["GET /portal/grids"] = ok([{ epsg: 26332, name: "Minna / UTM zone 32N" }]);
     routes["POST /portal/offices/o1/check"] = ok(PCHECK);
-    open("/portal");
-    await screen.findByText(/Send a survey plan/);
+    open("/portal/send");
+    await screen.findByLabelText("Plan file");
     fireEvent.click(screen.getByRole("button", { name: "Bearings and distances" }));
     type("Easting (m)", "341100"); type("Northing (m)", "993100");
     [["B2", "90", "0", "0", "40"], ["B3", "180", "0", "0", "40"], ["B4", "270", "0", "0", "40"]].forEach((r, i) => {
@@ -493,13 +496,38 @@ describe("Land Registry", () => {
     routes["GET /portal/me"] = ok(PORTAL_ME); routes["GET /portal/submissions"] = ok([]); routes["GET /portal/grids"] = ok([{ epsg: 26332, name: "Minna / UTM zone 32N" }, { epsg: 4326, name: "WGS 84" }]);
     routes["POST /portal/offices/o1/plan"] = ok({ filename: "plot7.dwg", layers: [], texts: 0, epsg: null, shapes: [{ index: 0, layer: "", label: "7", area_plan: 1600,
       points: [{ x: 341000, y: 993000, beacon: "PB1" }, { x: 341040, y: 993000, beacon: "PB2" }, { x: 341040, y: 993040, beacon: "PB3" }] }] });
-    open("/portal");
-    await screen.findByText(/Send a survey plan/);
+    open("/portal/send");
+    await screen.findByLabelText("Plan file");
     fireEvent.change(screen.getByLabelText("Plan file"), { target: { files: [new File(["AC1032"], "plot7.dwg")] } });
     await waitFor(() => expect((screen.getByLabelText("Beacon 1") as HTMLInputElement).value).toBe("PB1"));
     expect((screen.getByLabelText("Northing 3") as HTMLInputElement).value).toBe("993040");
     const sent = calls.find((c) => c.path === "/portal/offices/o1/plan")?.body as { filename: string; content_b64: string };
     expect(sent.filename).toBe("plot7.dwg"); expect(atob(sent.content_b64)).toBe("AC1032");        // binary files go as base64
+  });
+
+  it("lets a surveyor upload a seal and shows where each office stands on it", async () => {
+    routes["GET /portal/me"] = ok({ ...PORTAL_ME, seal: true, offices: [{ ...PORTAL_ME.offices[0], seal_state: "rejected", seal_state_name: "Sent back", seal_reason: "Too blurry" }] });
+    routes["GET /portal/submissions"] = ok([]);
+    routes["POST /portal/seal"] = ok({ ...PORTAL_ME, seal: true, offices: [{ ...PORTAL_ME.offices[0], seal_state: "pending", seal_state_name: "Waiting for review", seal_reason: null }] });
+    open("/portal/profile");
+    await screen.findByText(/Returned: Too blurry/);
+    fireEvent.change(screen.getByLabelText("Seal picture"), { target: { files: [new File(["x"], "seal.png", { type: "image/png" })] } });
+    await screen.findByText("Seal waiting for review");
+    expect(calls.find((c) => c.path === "/portal/seal")?.body).toMatchObject({ filename: "seal.png" });
+  });
+
+  it("lets a registrar verify a surveyor's seal, and send another back only with a reason", async () => {
+    const row = (id: string, name: string, seal_state: string) => ({ id, name, email: `${id}@s.ng`, surcon_no: "1", firm: "", valid_until: null, status: "active", added_by_name: "A", created_at: "2026-12-01T00:00:00Z",
+      invited_at: null, submissions: 0, last_submitted: null, seal_state, seal_state_name: "Waiting for review", has_seal: true, seal_in_use: false, seal_reason: null });
+    const list = { enabled: true, portal_url: "x", surveyors: [row("a", "Ada Eze", "pending")] };
+    routes["GET /surveyors"] = () => [200, list]; routes["GET /surveyors-inbox"] = ok([]);
+    routes["POST /surveyors/a/seal/verify"] = () => [200, { ...list, surveyors: [{ ...row("a", "Ada Eze", "verified"), seal_state_name: "Verified" }] }];
+    open("/surveyors/seals");
+    await screen.findByText("Ada Eze");
+    expect((screen.getByRole("button", { name: "Send back" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Verify seal" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/surveyors/a/seal/verify")).toBe(true));
+    await screen.findByText("Verified");
   });
 
   it("asks a surveyor who is not signed in to sign in, with no office needed", async () => {

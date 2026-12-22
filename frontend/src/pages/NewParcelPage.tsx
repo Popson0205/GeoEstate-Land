@@ -57,6 +57,7 @@ export default function NewParcelPage({ me }: { me: Me }) {
   const grids = useLoad(() => api.grids());
   const settings = useLoad(() => api.settings());
   const fabric = useLoad(() => api.fabric());
+  const listed = useLoad(() => api.surveyorsListed().catch(() => []));
   const [method, setMethod] = useState<Method>("traverse");
   const [epsg, setEpsg] = useState<number | null>(null);
   const [start, setStart] = useState<[string, string]>(["", ""]);          // the starting point's easting and northing
@@ -65,7 +66,7 @@ export default function NewParcelPage({ me }: { me: Me }) {
   const [legs, setLegs] = useState<Row[]>(blank(4, LEG));
   const [points, setPoints] = useState<Row[]>(blank(4, POINT));
   const [paste, setPaste] = useState("");
-  const [d, setD] = useState({ land_use: "", address: "", locality: "", survey_plan_no: "", surveyor: "", survey_date: "", notes: "" });
+  const [d, setD] = useState({ land_use: "", address: "", locality: "", survey_plan_no: "", surveyor: "", surveyor_id: "", survey_date: "", notes: "" });
   const [check, setCheck] = useState<{ c: Check; for: string } | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState<"check" | "register" | "dxf" | null>(null);
@@ -142,7 +143,7 @@ export default function NewParcelPage({ me }: { me: Me }) {
     if (typeof body === "string" || !fresh?.ok) return;
     setBusy("register"); setErr(null);
     try {
-      const p = await api.registerParcel({ ...body, ...d, survey_date: d.survey_date || null });
+      const p = await api.registerParcel({ ...body, ...d, surveyor_id: d.surveyor_id || null, survey_date: d.survey_date || null });
       toast(`Registered ${p.pin}`);
       go(`/parcels/${p.id}`);
     } catch (e) {
@@ -255,7 +256,11 @@ export default function NewParcelPage({ me }: { me: Me }) {
               <div className="ge-field"><label htmlFor="loc">Locality</label><input id="loc" placeholder="e.g. Kabusa" value={d.locality} onChange={(e) => setD({ ...d, locality: e.target.value })} /></div>
               <div className="ge-field wide"><label htmlFor="addr">Address or description</label><input id="addr" value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} /></div>
               <div className="ge-field"><label htmlFor="plan">Survey plan number</label><input id="plan" value={d.survey_plan_no} onChange={(e) => setD({ ...d, survey_plan_no: e.target.value })} /></div>
-              <div className="ge-field"><label htmlFor="surv">Surveyor</label><input id="surv" value={d.surveyor} onChange={(e) => setD({ ...d, surveyor: e.target.value })} /></div>
+              {!!listed.data?.length && <div className="ge-field"><label htmlFor="survl">Surveyor on the list</label>
+                <select id="survl" value={d.surveyor_id} onChange={(e) => setD({ ...d, surveyor_id: e.target.value })}>
+                  <option value="">Not on the list</option>
+                  {listed.data.filter((s) => s.status === "active").map((s) => <option key={s.id} value={s.id}>{s.name}{s.surcon_no ? ` · ${s.surcon_no}` : ""}{s.has_verified_seal ? " · seal verified" : " · no verified seal"}</option>)}</select></div>}
+              {!d.surveyor_id && <div className="ge-field"><label htmlFor="surv">Surveyor</label><input id="surv" value={d.surveyor} onChange={(e) => setD({ ...d, surveyor: e.target.value })} /></div>}
               <div className="ge-field"><label htmlFor="sdate">Survey date</label><input id="sdate" type="date" value={d.survey_date} onChange={(e) => setD({ ...d, survey_date: e.target.value })} /></div>
               <div className="ge-field wide"><label htmlFor="notes">Notes</label><textarea id="notes" value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} /></div>
             </div>

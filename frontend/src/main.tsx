@@ -5,6 +5,7 @@ import App from "./App";
 import { ToastProvider } from "./components/ui";
 import "./geoestate.css";
 import "./styles.css";
+import "./atlas.css";
 
 
 createRoot(document.getElementById("root")!).render(

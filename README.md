@@ -161,3 +161,11 @@ API_PREFIX=/api DATABASE_URL=… GEOHUB_URL=… GEOHUB_API=… ID_SECRET=… APP
 cd frontend && npm install && npm run dev
 npm test
 ```
+
+## Surveyor seals
+
+A surveyor uploads a seal (PNG, JPEG or WebP, up to 600 KB) in the surveyor portal. Each office that lists them verifies it in
+**Surveyors → Seal review** (or sends it back with a reason). Only a verified seal is printed, on the survey plan of an
+extract. The seal is kept with a parcel when it becomes active, and a newer upload waits for review while the verified one stays in
+use. An officer entering a parcel can pick the surveyor from the list so their seal appears too. The surveyor portal and the
+Surveyors panel use the dark workspace style (`frontend/src/atlas.css`, `components/Atlas.tsx`).
