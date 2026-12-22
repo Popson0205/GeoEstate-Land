@@ -23,7 +23,7 @@
 .at-icon { background: transparent; border: 0; color: var(--at-mute); cursor: pointer; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; } .at-icon:hover { background: #162540; color: var(--at-text); }
 .at-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .at-top { display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-bottom: 1px solid var(--at-line); background: var(--at-bg); position: sticky; top: 0; z-index: 5; }
-.at-crumb { flex: 1; min-width: 0; } .at-crumb h1 { margin: 0; font-size: 20px; } .at-burger { display: none; }
+.at-crumb { flex: 1; min-width: 0; } .at-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--at-text); } .at-burger { display: none; }
 .at-search { display: flex; align-items: center; gap: 8px; background: var(--at-card); border: 1px solid var(--at-line); border-radius: 10px; padding: 0 12px; color: var(--at-mute); width: min(300px, 40vw); }
 .atlas .at-search input { border: 0; background: transparent; color: var(--at-text); min-height: 38px; width: 100%; outline: none; padding: 0; }
 .at-body { padding: 24px 28px 48px; max-width: 1240px; width: 100%; }
@@ -96,3 +96,33 @@
 .atlas .table-wrap, .atlas .ge-table, .atlas .ge-table tbody, .atlas .ge-table tr, .atlas .ge-table td { background: transparent !important; }
 .atlas .ge-table td, .atlas .ge-table th { border-color: var(--at-line) !important; }
 .atlas .ge-table th { background: var(--at-card2) !important; }
+
+/* ---- the office workspace: the existing pages, themed through their variables ---- */
+.atlas { --ge-bg: var(--at-bg); --ge-card: var(--at-card); --ge-navy-50: rgba(45, 212, 191, .12); --ge-green-50: rgba(45, 212, 191, .14); --ge-green-ink: #5eead4; --ge-green: #14b8a6;
+  --ge-warn-50: rgba(245, 184, 75, .14); --ge-warn: #f5b84b; --ge-bad-50: rgba(242, 122, 122, .14); --ge-info-50: rgba(96, 165, 250, .14); --ge-info: #93c5fd; }
+.at-body.is-wide { max-width: none; }
+.at-logo { height: 32px; max-width: 120px; object-fit: contain; border-radius: 6px; background: #fff; padding: 2px; }
+.atlas .pin, .atlas .title-no, .atlas .kinds button strong, .atlas .inst .num-col { color: var(--at-teal); }
+.atlas .stat, .atlas .kinds button, .atlas .chip, .atlas .party-found, .atlas .party.is-chosen, .atlas .toolbar input, .atlas .toolbar select { background: var(--at-card); color: var(--at-text); border-color: var(--at-line); }
+.atlas .stat strong { color: var(--at-text); }
+.atlas .kinds button[aria-pressed="true"], .atlas .chip[aria-pressed="true"] { background: rgba(45, 212, 191, .14); border-color: var(--at-teal); }
+.atlas .party-found button:hover, .atlas .party-found button:focus-visible { background: #1b2c49; }
+.atlas .tabs { border-color: var(--at-line); } .atlas .tabs button[aria-selected="true"] { color: var(--at-teal); border-bottom-color: var(--at-teal); }
+.atlas .untitled { border-color: #35507a; }
+.atlas .toast { background: #1d3354; border: 1px solid #35507a; }
+.atlas .verdict.is-ok { color: #5eead4; } .atlas .verdict.is-bad { color: var(--at-red); } .atlas .warnings { color: #f3deaa; }
+.atlas .ge-badge { background: #1b2c49; color: #c3cfe3; } .atlas .ge-badge-ok { background: rgba(45,212,191,.15); color: #5eead4; } .atlas .ge-badge-warn { background: rgba(245,184,75,.15); color: #f5b84b; }
+.atlas .ge-badge-bad { background: rgba(242,122,122,.15); color: #f27a7a; } .atlas .ge-badge-info { background: rgba(96,165,250,.15); color: #93c5fd; }
+.atlas .ge-notice { border-radius: 0; border-width: 0 0 1px; border-color: var(--at-line); } .atlas .ge-notice-info { color: #cfe1f7; } .atlas .ge-notice-bad { background: #2a1416; color: #f5b5b5; }
+.atlas .ge-btn-ghost { color: #c3cfe3; }
+.atlas .ge-apps-btn { color: var(--at-mute); background: transparent; border: 0; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; } .atlas .ge-apps-btn:hover { background: #162540; color: var(--at-text); }
+.atlas .ge-apps { position: relative; } .atlas .ge-apps-pop { background: var(--at-card); border: 1px solid var(--at-line); color: var(--at-text); right: 0; left: auto; } .atlas .ge-app { color: var(--at-text); } .atlas .ge-app:hover { background: #162540; }
+.atlas .ge-app-tile { background: #1d3556; color: var(--at-teal); }
+.atlas .empty, .atlas .loading { color: var(--at-mute); }
+.atlas .head h1 { font-size: 22px; } .atlas .office-page > h1 { font-size: 22px; margin: 0 0 14px; }
+.atlas .maplibregl-popup-content { color: #1a2233; }
+.atlas .plan-figure, .atlas .extract-plan svg { background: #fff; }
+/* the printed extract and notices stay on white paper */
+.atlas .extract, .atlas .extract * { color: #1a2233; } .atlas .extract { background: #fff; border-color: #dfe4ec; } .atlas .extract .ge-muted, .atlas .extract .foot { color: #5d6779; }
+.atlas .extract table, .atlas .extract th, .atlas .extract td { background: transparent; color: #1a2233; }
+@media print { .at-side, .at-top, .ge-notice { display: none !important; } .atlas, .at-main, .at-body { display: block; background: #fff !important; padding: 0 !important; } }

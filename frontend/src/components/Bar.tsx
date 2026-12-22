@@ -20,7 +20,7 @@ export function licenceNotice(p: Me["product"]): { tone: string; text: string } 
   return null;
 }
 
-function Apps({ apps }: { apps: App[] }) {
+export function Apps({ apps }: { apps: App[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
